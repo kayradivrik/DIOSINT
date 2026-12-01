@@ -1,111 +1,41 @@
-<div align="center">
+# DIOSINT
 
-<img src="assets/diosint_v3_showcase.jpg" alt="DIOSINT v4.0 — OSINT Correlation & Intelligence Engine" width="100%" />
+Asynchronous passive OSINT reconnaissance and correlation framework written in Python (`httpx`, `rich`, `NetworkX`, `SQLite`, `FastAPI`).
 
-<br />
-
-# DIOSINT `v4.0`
-
-**Enterprise-Grade Passive OSINT Analysis, Entity Correlation, Change-Tracking & Studio Dashboard Framework**
-
-<p>
-  <a href="https://www.python.org/downloads/"><img src="https://img.shields.io/badge/Python-3.10%2B-38bdf8?style=for-the-badge&logo=python&logoColor=white" alt="Python 3.10+" /></a>
-  <img src="https://img.shields.io/badge/Studio-FastAPI%20Web%20UI-f59e0b?style=for-the-badge&logo=fastapi&logoColor=white" alt="DIOSINT Studio" />
-  <img src="https://img.shields.io/badge/Exports-STIX%202.1%20%7C%20MISP%20%7C%20GraphML-9333ea?style=for-the-badge" alt="STIX 2.1 | MISP | GraphML" />
-  <img src="https://img.shields.io/badge/Engine-Async%20httpx%20%2B%20SQLite-d946ef?style=for-the-badge" alt="Async httpx + SQLite" />
-  <img src="https://img.shields.io/badge/Tests-Offline%20Mock%20CI%20Passing-10b981?style=for-the-badge&logo=pytest&logoColor=white" alt="Tests Passing" />
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-6366f1?style=for-the-badge" alt="MIT License" /></a>
-</p>
-
-<p>
-  <a href="#-interactive-console">Console</a> •
-  <a href="#-diosint-studio-web-dashboard">Web Studio</a> •
-  <a href="#-key-capabilities">Capabilities</a> •
-  <a href="#-correlation-architecture">Architecture</a> •
-  <a href="#-installation">Installation</a> •
-  <a href="#-cli-usage">CLI Recipes</a> •
-  <a href="#-yaml-rules--plugin-system">Plugins</a> •
-  <a href="#-legal-disclaimer">Disclaimer</a>
-</p>
-
-</div>
+![DIOSINT Overview](assets/diosint_v3_showcase.jpg)
 
 ---
 
-## ⚡ Why DIOSINT v4.0?
+## Features
 
-**DIOSINT** transforms passive open-source reconnaissance into a **persistent, confidence-scored, graph-correlated intelligence workstation**. Built on asynchronous `httpx`, `Rich`, `NetworkX`, `pyvis`, `SQLite`, and `FastAPI`, it tracks infrastructure changes over time (`--diff` + Discord/Slack/Telegram webhooks), chains cross-module discoveries automatically (`--pivot`), scans target lists in bulk (`--targets-file`), renders executive Print-to-PDF HTML reports, ships a local **DIOSINT Studio** web UI, and exports natively to SOC/CTI standards (**STIX 2.1**, **MISP**, **GraphML**).
+- **Username Recon:** Asynchronous lookup across 40+ platforms defined in `rules/platforms.yaml`, with GitHub profile and public commit email extraction.
+- **Subdomain & DNS Discovery:** Passive enumeration aggregating `crt.sh`, HackerTarget, AlienVault OTX, and Wayback Machine CDX, combined with DoH DNS record queries (`A`, `AAAA`, `CNAME`, `MX`, `TXT`, `NS`) and passive CNAME takeover signal checks.
+- **RDAP / WHOIS:** Passive domain and IP registration lookup via `rdap.org` (registrar, domain age, newly registered domain warning, nameservers, DNSSEC status, IP CIDR ranges).
+- **Web Recon:** 55+ technology signatures loaded from `rules/signatures.yaml`, SSL/TLS inspection, SPF/DMARC/MX checks, security header grading, `robots.txt` / `sitemap.xml` / `security.txt` parsing, and passive `.map` source map checks.
+- **IP & Network Intel:** HTTPS geolocation (`ipwho.is` with `ip-api.com` fallback), ASN, ISP, PTR reverse DNS, proxy/hosting detection, and RDAP network prefix lookup.
+- **Email & Phone OSINT:** RFC 5322 validation, DoH MX lookup, HaveIBeenPwned breach check, 12-service account existence checks; E.164 phone parsing across 120+ country codes with line-type and carrier prefix hints.
+- **Media & Document Forensics:** Image EXIF/GPS extraction (JPEG, PNG, TIFF, WEBP) and document metadata extraction (PDF, DOCX, XLSX) with file-size, path-traversal, XXE, and ZIP-bomb guards.
+- **Tor / Dark Web & GEOINT:** Passive `.onion` search via Ahmia.fi and reverse geocoding via OpenStreetMap Nominatim.
+- **SQLite Storage & Change Tracking (`--diff`):** Saves every scan (`scans`, `entities`, `findings`, `edges`) to `data/diosint.db`. Compares runs to report added, removed, and changed records (new subdomains, SSL cert updates, IP changes), with optional `--diff-out` files and Discord/Slack/Telegram webhooks.
+- **Confidence Scoring & Chained Pivoting (`--pivot`):** Labels findings and edges as `HIGH`, `MEDIUM`, or `LOW` with numeric scores. `--pivot` automatically feeds extracted emails, IPs, domains, and GPS coordinates into relevant modules with depth and loop limits.
+- **Caching & Request Resilience:** Local SQLite TTL cache (default 24h, configurable via `--cache-ttl` / `--no-cache`), per-domain rate limits, `asyncio.Semaphore` concurrency, exponential backoff with jitter, User-Agent rotation, and Tor/proxy support.
+- **Exports & Reporting:** Generates filterable, print-ready HTML reports, JSON, CSV, interactive `pyvis` HTML graphs, **STIX 2.1**, **MISP JSON**, and **GraphML** (Gephi/Neo4j).
+- **Local Web UI (`diosint web`):** FastAPI dashboard on `127.0.0.1:8080` for browsing scan history, inspecting the correlation graph, diffing scans, and downloading exports.
 
 ---
 
-## 🖥️ Interactive Console
+## Terminal Console
 
-Run the neon-styled, menu-driven **Rich** interactive console with 24 integrated workflows, live progress bars, Full Target Recon, diff tracking, and one-click Studio launch:
-
-<div align="center">
-  <img src="assets/terminal.png" alt="DIOSINT Terminal Interface" width="92%" />
-</div>
+![DIOSINT Terminal Interface](assets/terminal.png)
 
 ```bash
-diosint-console           # After `pip install -e .`
-# or: python terminal_app.py  (Windows: double-click diosint.bat)
+python terminal_app.py
+# or on Windows: double-click diosint.bat
 ```
 
 ---
 
-## 🌐 DIOSINT Studio (Web Dashboard)
-
-Launch the built-in local dark-mode web workstation on `http://127.0.0.1:8080` with a single command:
-
-```bash
-diosint web --port 8080
-# or: python main.py web
-```
-
-- **Searchable Scan History** backed by `data/diosint.db`
-- **Interactive Entity Correlation Graph** directly in the browser — click any node to inspect confidence scores, sources, and attributes
-- **Visual `--diff` Comparator** — compare any two scan sessions side-by-side (`+ ADDED`, `- REMOVED`, `~ CHANGED`)
-- **One-Click CTI Downloads** — STIX 2.1, MISP JSON, GraphML, Executive HTML (PDF-ready), and Raw JSON
-- **Launch New Scans** (`Full Target Recon`, `RDAP`, `Subdomains`, `Web Recon`, `--pivot`) directly from the UI
-
----
-
-## 🚀 Key Capabilities
-
-| Capability | Description |
-| :--- | :--- |
-| **🗄️ Persistent SQLite Store & `--diff`** | Persists every scan (`scan_id`), normalized `entities`, `findings`, and `edges` in `data/diosint.db`. Compares against prior scans to report **`added`**, **`removed`**, and **`changed`** records, with optional **`--diff-out`** standalone reports and **Discord / Slack / Telegram `--webhook`** alerts. |
-| **🎯 Confidence Scoring & `--pivot`** | Standardized **`HIGH` / `MEDIUM` / `LOW`** confidence ratings with numeric scores and rationales. `--pivot` chains artifacts automatically (GitHub commit emails → `email`, resolved IPs → `ip`, EXIF/IP GPS → `geoint`, custom domains → `subdomains`) with depth & loop guardrails. |
-| **🌐 DIOSINT Studio & Executive HTML** | Local FastAPI dark dashboard (`diosint web`) + redesigned **Executive HTML Reports** with KPI cards, confidence distribution bars, live table search/filtering, embedded diff summary, and clean **Print-to-PDF** CSS. |
-| **📜 Passive RDAP / WHOIS & HTTPS IP** | API-keyless **RDAP** (`rdap.org`) for domain age, registrar, nameservers, DNSSEC, newly-registered phishing domain signals (<30 days), and IP CIDR/prefix allocations. **HTTPS-first** IP geolocation (`ipwho.is`) with automatic `ip-api.com` failover. |
-| **📦 Batch Scanning & Full Target Recon** | Scan target lists concurrently via `diosint batch --targets-file targets.txt` or auto-investigate any target across all matching modules with `diosint recon -t <target>`, merging everything into one correlation graph. |
-| **🛡️ Resilient HTTP, TTL Cache & Audit Logs** | Per-module/domain `asyncio.Semaphore` throttling, exponential backoff + jitter (`429`/`5xx`), UA rotation, `USE_TOR`/proxy, 24h SQLite TTL cache (`--no-cache`, `--cache-ttl`), live Rich progress bars, rotating `logs/diosint.log`, `--verbose`, and pipe-ready `--raw-json`. |
-| **📡 CTI Exports & Deep Passive Modules** | **STIX 2.1**, **MISP**, **GraphML** (Gephi/Neo4j); 4-source Subdomain Recon + passive CNAME takeover signals; EXIF + PDF/DOCX/XLSX Forensics (size/traversal/ZIP-bomb guarded); 55+ YAML Web Tech signatures + `security.txt`/`.map` discovery; 120+ country E.164 Phone Lookup; `diosint doctor` diagnostics. |
-
----
-
-## 🧠 Correlation Architecture
-
-```mermaid
-flowchart LR
-    UI["CLI (diosint) • Console (terminal_app) • Studio (FastAPI Web)"] --> HTTP["Resilient HTTP Client\nSemaphore • Backoff+Jitter • Tor/Proxy"]
-    HTTP <--> CACHE[("SQLite TTL Cache\n24h Default")]
-    HTTP --> MODS["Passive OSINT Modules\nRDAP • Subdomains • Web/.map • Username • Email • HTTPS IP • Forensics • Phone"]
-    RULES["YAML Rules & plugins/"] -.-> MODS
-    MODS --> NORM["Normalizer & Confidence Engine\nHIGH / MEDIUM / LOW"]
-    NORM --> ORCH["--pivot • Full Recon • Batch Correlator"]
-    ORCH --> DB[("SQLite Store\nscans • entities • findings • edges")]
-    DB --> DIFF["--diff Engine + Webhooks\nDiscord • Slack • Telegram"]
-    DB --> EXPORT["CTI & Reports\nSTIX 2.1 • MISP • GraphML • Executive HTML/PDF"]
-```
-
-> Full technical breakdown: [ARCHITECTURE.md](ARCHITECTURE.md).
-
----
-
-## 📦 Installation
-
-### Editable Package Install (Recommended — unlocks global `diosint` command)
+## Installation
 
 ```bash
 git clone https://github.com/kayradivrik/DIOSINT.git
@@ -115,7 +45,7 @@ python -m venv venv
 source venv/bin/activate      # Windows: venv\Scripts\activate
 
 pip install -r requirements.txt
-pip install --no-deps -e .
+pip install --no-deps -e .    # enables the `diosint` CLI command
 ```
 
 ### Docker
@@ -125,72 +55,106 @@ docker build -t diosint .
 docker run -it -p 8080:8080 -v $(pwd)/data:/app/data -v $(pwd)/reports:/app/reports diosint
 ```
 
-### Optional Configuration (`.env`)
+---
+
+## Configuration (Optional)
+
+Copy `.env.example` to `.env` if you want to configure API keys, cache settings, Tor proxying, or diff webhooks:
 
 ```bash
 cp .env.example .env          # Windows: copy .env.example .env
 ```
 
+```ini
+SHODAN_API_KEY=your_key_here
+VIRUSTOTAL_API_KEY=your_key_here
+HIBP_API_KEY=your_key_here
+GITHUB_TOKEN=
+OTX_API_KEY=
+
+DIOSINT_DB_PATH=data/diosint.db
+CACHE_ENABLED=true
+CACHE_TTL=86400
+USE_TOR=false
+
+WEBHOOK_DISCORD_URL=
+WEBHOOK_SLACK_URL=
+WEBHOOK_TELEGRAM_TOKEN=
+WEBHOOK_TELEGRAM_CHAT_ID=
+```
+
 ---
 
-## 💻 CLI Usage
-
-### Core Reconnaissance, `--diff`, `--pivot`, Webhooks & CTI Exports
+## CLI Usage
 
 ```bash
-# Full Target Recon (auto-detects domain/IP/email/username/file and runs all matching passive modules)
+# Run all passive modules matching a target (domain, IP, email, username, or file)
 diosint recon -t example.com --diff --export stix,misp,graphml
 
-# Passive RDAP / WHOIS (domain age, registrar, nameservers, phishing-age signal, IP CIDR)
-diosint rdap -t example.com --diff
-
-# Multi-source passive subdomains + DNS + CNAME takeover signals + Discord/Slack alert on change
+# Passive subdomain discovery + diff + webhook notification
 diosint subdomains -t example.com --diff --diff-out --webhook https://discord.com/api/webhooks/...
 
-# Batch scan a list of targets concurrently into a single correlated graph
-diosint batch --targets-file targets.txt --module auto --concurrency 5 --export stix,graphml
+# Passive RDAP / WHOIS lookup
+diosint rdap -t example.com
 
-# Username recon with live progress bar + automatic --pivot correlation
+# Username search with chained pivoting and cache bypass
 diosint username -t johndoe --pivot --max-depth 2 --no-cache
 
-# Web tech (55+ signatures), SSL/TLS, security.txt & .map (source map) audit
-diosint scrape -t https://example.com --diff --cache-ttl 3600
+# Web tech, SSL/TLS, security.txt, and .map inspection
+diosint scrape -t https://example.com --cache-ttl 3600
 
-# Image (EXIF/GPS) or Document (PDF/DOCX/XLSX) forensics + GEOINT/Email pivot
-diosint exif --file evidence.pdf --pivot --export stix
+# Image EXIF or PDF/DOCX/XLSX metadata forensics
+diosint exif --file document.pdf --pivot --export stix
 
-# Pipe-friendly pure JSON output (jq compatible) & system health diagnostics
+# Email, IP, and phone lookups
+diosint email -t user@example.com
+diosint ip -t 1.1.1.1 --shodan
+diosint phone -t +905321234567
+
+# Scan a list of targets from a file into a single correlated session
+diosint batch --targets-file targets.txt --module auto --export graphml
+
+# Raw JSON output for piping into jq or scripts
 diosint --raw-json phone -t +905321234567
+```
+
+### History, Diff, Exports & Diagnostics
+
+```bash
+diosint history --target example.com
+diosint diff --target example.com
+diosint export --scan-id <scan_id> --format stix,misp,graphml
+diosint map --scan-id <scan_id> --format all
+diosint plugins
+diosint cache --purge
 diosint doctor
 ```
 
-### Studio Dashboard, History, Exports & Cache
+### Local Web Dashboard
 
 ```bash
 diosint web --host 127.0.0.1 --port 8080
-diosint history --target example.com
-diosint diff --target example.com --diff-out
-diosint export --scan-id scan_2026... --format stix,misp,graphml
-diosint map --scan-id scan_2026... --format all
-diosint plugins
-diosint cache --purge
 ```
 
----
-
-## 🧩 YAML Rules & Plugin System
-
-Extend DIOSINT without editing core code:
-
-- **Platforms:** `rules/platforms.yaml` (or any `rules/*_platforms.yaml`)
-- **Web Tech & Takeover Fingerprints:** `rules/signatures.yaml`
-- **Custom Python Plugins:** Drop a `.py` file into `plugins/` with `PLUGIN_META` and `async def run(target, **kwargs)` — auto-discovered by `diosint plugins`.
+Reports and exports are written to `reports/`, persistent scans to `data/diosint.db`, and logs to `logs/diosint.log`.
 
 ---
 
-## 🧪 Testing
+## Rules & Plugins
 
-The full offline/mock `pytest` suite covers SQLite persistence, `--diff`, confidence scoring, `--pivot` loop protection, TTL cache, HTTP retry/backoff, STIX 2.1 / MISP / GraphML exporters, RDAP, E.164 Phone, HTTPS IP failover, Batch/Full Recon, Webhooks, Executive HTML reports, DIOSINT Studio FastAPI endpoints, and CLI workflows:
+You can extend DIOSINT without editing core code:
+
+- **Platforms:** add entries to `rules/platforms.yaml` (or create `rules/*_platforms.yaml`).
+- **Web & CNAME signatures:** edit `rules/signatures.yaml`.
+- **Custom plugins:** drop a `.py` file into `plugins/` defining `PLUGIN_META` and `run(target, **kwargs)` (see `plugins/dns_security_audit.py` for an example).
+
+---
+
+## Architecture & Testing
+
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the module map and data flow.
+
+Run the offline/mock test suite:
 
 ```bash
 python -m pytest -v
@@ -198,16 +162,12 @@ python -m pytest -v
 
 ---
 
-## ⚖️ Legal Disclaimer
+## Legal Disclaimer / Kullanim Sozlesmesi
 
 > **"Bu araç yalnızca yasal güvenlik testleri, sızma testi izin belgeli sistemler ve eğitim amaçlı geliştirilmiştir. İzinsiz hedeflere karşı kullanımında tüm yasal sorumluluk kullanıcıya aittir."**
 
-This software is developed strictly for educational purposes, authorized security auditing, and passive open-source intelligence research. Do not target any infrastructure without explicit prior authorization. See [DISCLAIMER.md](DISCLAIMER.md) for full terms.
+This tool is built for educational purposes, authorized security auditing, and passive OSINT research only. Do not use it against systems without explicit permission. See [DISCLAIMER.md](DISCLAIMER.md) for full terms.
 
----
+## License
 
-<div align="center">
-
-**[MIT License](LICENSE)** © 2026 **Kayra Divrik**
-
-</div>
+[MIT](LICENSE) © 2026 Kayra Divrik
