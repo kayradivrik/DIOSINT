@@ -1,0 +1,241 @@
+# DIOSINT — Web Teknoloji İmzaları (55+ İmza) & Pasif CNAME Takeover Kuralları
+# Yeni imzalar çekirdek koda dokunmadan bu YAML dosyasına eklenebilir.
+
+version: "3.0"
+
+tech_signatures:
+  # 1. Frontend Frameworks & Libraries
+  Next.js:
+    cat: "Frontend"
+    patterns: ['/_next/', '__NEXT_DATA__', 'next/dist/']
+  React:
+    cat: "Frontend"
+    patterns: ['react(?:\.production)?(?:\.min)?\.js', 'react-dom', 'data-reactroot', '_reactListening']
+  Vue.js:
+    cat: "Frontend"
+    patterns: ['vue(?:\.runtime)?(?:\.min)?\.js', 'v-data-', 'data-v-[a-f0-9]']
+  Nuxt.js:
+    cat: "Frontend"
+    patterns: ['/_nuxt/', '__NUXT__']
+  Angular:
+    cat: "Frontend"
+    patterns: ['ng-version', 'ng-app', 'ng-controller', '<app-root']
+  Svelte:
+    cat: "Frontend"
+    patterns: ['svelte-', '/_app/immutable/']
+  Astro:
+    cat: "Frontend"
+    patterns: ['astro-island', 'content="Astro']
+  Remix:
+    cat: "Frontend"
+    patterns: ['__remixContext', 'remix-run']
+  Alpine.js:
+    cat: "Frontend"
+    patterns: ['x-data=', 'x-init=', 'alpine(?:\.min)?\.js']
+  HTMX:
+    cat: "Frontend"
+    patterns: ['hx-get=', 'hx-post=', 'htmx(?:\.min)?\.js']
+  jQuery:
+    cat: "Frontend"
+    patterns: ['jquery(?:\.min)?\.js', 'jQuery\.fn']
+
+  # 2. Backend & Server Frameworks
+  Django:
+    cat: "Backend"
+    patterns: ['csrftoken', 'name=["'']csrfmiddlewaretoken["'']', 'django']
+  FastAPI:
+    cat: "Backend"
+    patterns: ['fastapi', 'swagger-ui', '/openapi\.json']
+  Flask:
+    cat: "Backend"
+    patterns: ['werkzeug', 'flask']
+  Laravel:
+    cat: "Backend"
+    patterns: ['laravel_session', 'XSRF-TOKEN', 'laravel']
+  Ruby on Rails:
+    cat: "Backend"
+    patterns: ['action_dispatch', 'csrf-param["''] content=["'']authenticity_token["'']']
+  ASP.NET:
+    cat: "Backend"
+    patterns: ['__VIEWSTATE', 'ASP\.NET_SessionId', '\.aspx', 'x-aspnet-version']
+  Express.js:
+    cat: "Backend"
+    patterns: ['x-powered-by: express', 'express']
+  Spring Boot:
+    cat: "Backend"
+    patterns: ['JSESSIONID', 'spring-boot']
+  PHP:
+    cat: "Backend"
+    patterns: ['PHPSESSID', 'x-powered-by: php', '\.php\b']
+  GraphQL:
+    cat: "Backend"
+    patterns: ['/graphql', '__typename', 'apollo-client']
+
+  # 3. CMS & E-Commerce
+  WordPress:
+    cat: "CMS"
+    patterns: ['/wp-content/', '/wp-includes/', 'wp-json', 'content="WordPress']
+  WooCommerce:
+    cat: "E-Commerce"
+    patterns: ['woocommerce', 'wc-block-']
+  Shopify:
+    cat: "E-Commerce"
+    patterns: ['cdn\.shopify\.com', 'Shopify\.theme', 'myshopify\.com']
+  Drupal:
+    cat: "CMS"
+    patterns: ['drupal(?:\.min)?\.js', 'content="Drupal']
+  Joomla:
+    cat: "CMS"
+    patterns: ['content="Joomla!', '/media/jui/']
+  Wix:
+    cat: "CMS"
+    patterns: ['wix\.com', 'X-Wix-', 'static\.parastorage\.com']
+  Squarespace:
+    cat: "CMS"
+    patterns: ['squarespace\.com', 'static1\.squarespace\.com']
+  Webflow:
+    cat: "CMS"
+    patterns: ['assets\.website-files\.com', 'content="Webflow']
+  Magento:
+    cat: "E-Commerce"
+    patterns: ['/static/frontend/Magento', 'mage/cookies\.js']
+  Ghost:
+    cat: "CMS"
+    patterns: ['ghost-', 'content="Ghost']
+  Strapi:
+    cat: "CMS"
+    patterns: ['x-powered-by: strapi', '/strapi/']
+
+  # 4. Styling & CSS Frameworks
+  Tailwind CSS:
+    cat: "Styling"
+    patterns: ['tailwindcss', 'tailwind(?:\.min)?\.css']
+  Bootstrap:
+    cat: "Styling"
+    patterns: ['bootstrap(?:\.bundle)?(?:\.min)?\.css', 'bootstrap(?:\.min)?\.js']
+  Bulma:
+    cat: "Styling"
+    patterns: ['bulma(?:\.min)?\.css']
+  Material UI (MUI):
+    cat: "Styling"
+    patterns: ['MuiButton-', 'MuiBox-', 'MuiTypography-']
+  Chakra UI:
+    cat: "Styling"
+    patterns: ['chakra-ui', 'css-chakra']
+
+  # 5. CDN, Reverse Proxy, WAF & Cloud
+  Cloudflare:
+    cat: "CDN/Proxy"
+    patterns: ['cloudflare', 'cf-ray', 'cf-cache-status']
+  AWS CloudFront:
+    cat: "CDN/Proxy"
+    patterns: ['cloudfront', 'x-amz-cf-id']
+  Akamai:
+    cat: "CDN/Proxy"
+    patterns: ['akamai', 'x-akamai-']
+  Fastly:
+    cat: "CDN/Proxy"
+    patterns: ['fastly', 'x-fastly-']
+  Vercel:
+    cat: "Cloud"
+    patterns: ['x-vercel-id', 'vercel\.app']
+  Netlify:
+    cat: "Cloud"
+    patterns: ['x-nf-request-id', 'netlify']
+  Nginx:
+    cat: "Web Server"
+    patterns: ['server: nginx']
+  Apache:
+    cat: "Web Server"
+    patterns: ['server: apache']
+  LiteSpeed:
+    cat: "Web Server"
+    patterns: ['server: litespeed']
+  AWS WAF / ALB:
+    cat: "Security/WAF"
+    patterns: ['awselb', 'x-amzn-requestid']
+
+  # 6. Analytics & Trackers
+  Google Analytics (GA4):
+    cat: "Analytics"
+    patterns: ['googletagmanager\.com/gtag', 'google-analytics\.com/analytics\.js', 'G-[A-Z0-9]{8,}']
+  Google Tag Manager:
+    cat: "Analytics"
+    patterns: ['googletagmanager\.com/gtm\.js', 'GTM-[A-Z0-9]+']
+  Hotjar:
+    cat: "Analytics"
+    patterns: ['static\.hotjar\.com', '_hjSettings']
+  Facebook Pixel:
+    cat: "Analytics"
+    patterns: ['connect\.facebook\.net/en_US/fbevents\.js', "fbq\\('init'"]
+  Yandex Metrica:
+    cat: "Analytics"
+    patterns: ['mc\.yandex\.ru/metrika', 'ym\([0-9]+']
+  Microsoft Clarity:
+    cat: "Analytics"
+    patterns: ['clarity\.ms/tag/']
+  Sentry:
+    cat: "Monitoring"
+    patterns: ['sentry\.io', 'browser\.sentry-cdn\.com', 'Sentry\.init']
+  Plausible:
+    cat: "Analytics"
+    patterns: ['plausible\.io/js/']
+  Matomo:
+    cat: "Analytics"
+    patterns: ['matomo\.js', '_paq\.push']
+
+# Pasif CNAME Dangling / Subdomain Takeover Sinyal Parmak İzleri
+# (Yalnızca pasif DNS CNAME eşleşmesi + çözümlenmeyen kayıt sinyali üretir)
+cname_takeover_fingerprints:
+  GitHub Pages:
+    cname_patterns: ['\.github\.io$']
+    risk: "high"
+    notes: "CNAME GitHub Pages'e işaret ediyor; özel alan adı sahipsiz olabilir"
+  AWS S3:
+    cname_patterns: ['\.s3\.amazonaws\.com$', '\.s3-website[\.-].*\.amazonaws\.com$']
+    risk: "high"
+    notes: "CNAME AWS S3 bucket hedefine işaret ediyor"
+  Heroku:
+    cname_patterns: ['\.herokudns\.com$', '\.herokuapp\.com$']
+    risk: "high"
+    notes: "CNAME Heroku hedefine işaret ediyor"
+  Microsoft Azure:
+    cname_patterns: ['\.azurewebsites\.net$', '\.cloudapp\.net$', '\.blob\.core\.windows\.net$', '\.trafficmanager\.net$']
+    risk: "high"
+    notes: "CNAME Azure kaynağına işaret ediyor"
+  Shopify:
+    cname_patterns: ['shops\.myshopify\.com$']
+    risk: "medium"
+    notes: "CNAME Shopify mağaza ucuna işaret ediyor"
+  Fastly:
+    cname_patterns: ['\.fastly\.net$']
+    risk: "medium"
+    notes: "CNAME Fastly CDN ucuna işaret ediyor"
+  Surge.sh:
+    cname_patterns: ['na-west1\.surge\.sh$', '\.surge\.sh$']
+    risk: "high"
+    notes: "CNAME Surge.sh statik barındırmaya işaret ediyor"
+  Netlify:
+    cname_patterns: ['\.netlify\.app$', '\.netlify\.com$']
+    risk: "medium"
+    notes: "CNAME Netlify sitesine işaret ediyor"
+  Pantheon:
+    cname_patterns: ['\.pantheonsite\.io$']
+    risk: "medium"
+    notes: "CNAME Pantheon barındırmasına işaret ediyor"
+  Tumblr:
+    cname_patterns: ['domains\.tumblr\.com$']
+    risk: "medium"
+    notes: "CNAME Tumblr özel alan adına işaret ediyor"
+  Bitbucket:
+    cname_patterns: ['\.bitbucket\.io$']
+    risk: "medium"
+    notes: "CNAME Bitbucket Pages'e işaret ediyor"
+  Ghost:
+    cname_patterns: ['\.ghost\.io$']
+    risk: "medium"
+    notes: "CNAME Ghost.io barındırmasına işaret ediyor"
+  Zendesk:
+    cname_patterns: ['\.zendesk\.com$']
+    risk: "low"
+    notes: "CNAME Zendesk yardım merkezine işaret ediyor"

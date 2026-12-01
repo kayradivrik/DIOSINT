@@ -1,0 +1,41 @@
+# Core HTTP & Async
+httpx>=0.27.0
+aiohttp>=3.9.0
+
+# HTML & XML Parsing
+beautifulsoup4>=4.12.0
+lxml>=5.0.0
+
+# CLI & Terminal UI
+typer>=0.12.0
+rich>=13.7.0
+
+# Data Processing, Graph & Forensics
+pandas>=2.2.0
+networkx>=3.3
+Pillow>=10.0.0
+pypdf>=4.2.0
+openpyxl>=3.1.2
+PyYAML>=6.0.1
+
+# DIOSINT Studio Local Web Dashboard
+fastapi>=0.115.0
+uvicorn>=0.30.0
+
+# Proxy & Networking
+requests[socks]>=2.31.0
+PySocks>=1.7.1
+
+# Utilities
+python-dotenv>=1.0.0
+pydantic>=2.7.0
+tenacity>=8.3.0
+
+# Visualization & Reporting
+matplotlib>=3.8.0
+pyvis>=0.3.2
+jinja2>=3.1.0
+
+# Testing
+pytest>=8.2.0
+pytest-asyncio>=0.23.0

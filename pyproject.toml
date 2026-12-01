@@ -1,0 +1,52 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "diosint"
+version = "4.0.0"
+description = "DIOSINT — Enterprise Passive OSINT Analysis, Entity Correlation, Change-Tracking & Studio Dashboard Framework"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+authors = [
+    { name = "Kayra Divrik" }
+]
+keywords = ["osint", "cybersecurity", "threat-intelligence", "stix", "misp", "graphml", "recon", "rdap"]
+dependencies = [
+    "httpx>=0.27.0",
+    "beautifulsoup4>=4.12.0",
+    "lxml>=5.0.0",
+    "typer>=0.12.0",
+    "rich>=13.7.0",
+    "pandas>=2.2.0",
+    "networkx>=3.3",
+    "Pillow>=10.0.0",
+    "pypdf>=4.2.0",
+    "openpyxl>=3.1.2",
+    "PyYAML>=6.0.1",
+    "python-dotenv>=1.0.0",
+    "pydantic>=2.7.0",
+    "tenacity>=8.3.0",
+    "matplotlib>=3.8.0",
+    "pyvis>=0.3.2",
+    "jinja2>=3.1.0",
+    "fastapi>=0.115.0",
+    "uvicorn>=0.30.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.2.0",
+    "pytest-asyncio>=0.23.0",
+]
+
+[project.scripts]
+diosint = "main:app"
+diosint-console = "terminal_app:main"
+
+[tool.setuptools]
+py-modules = ["main", "terminal_app", "config"]
+
+[tool.setuptools.packages.find]
+include = ["core*", "modules*", "utils*", "api_clients*", "web*", "plugins*"]

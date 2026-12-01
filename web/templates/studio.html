@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>DIOSINT Studio v__DIOSINT_VERSION__ — OSINT Correlation Dashboard</title>
+<style>
+  :root {
+    --bg: #07070c;
+    --surface: #0f1018;
+    --surface-2: #161824;
+    --border: #26293d;
+    --primary: #d946ef;
+    --purple: #9333ea;
+    --cyan: #38bdf8;
+    --green: #10b981;
+    --yellow: #f59e0b;
+    --red: #ef4444;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: radial-gradient(circle at 85% 5%, rgba(217,70,239,0.12), transparent 32%),
+                radial-gradient(circle at 10% 10%, rgba(56,189,248,0.10), transparent 30%),
+                var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  header {
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px;
+    padding: 14px 24px; background: rgba(15,16,24,0.92); border-bottom: 1px solid var(--border);
+    backdrop-filter: blur(10px); position: sticky; top: 0; z-index: 20;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .logo {
+    width: 36px; height: 36px; border-radius: 10px;
+    background: linear-gradient(135deg, var(--primary), var(--cyan));
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 800; font-size: 15px; color: #fff;
+  }
+  .brand h1 { font-size: 17px; font-weight: 800; letter-spacing: -0.02em; }
+  .brand span {
+    font-size: 11px; padding: 2px 8px; border-radius: 999px;
+    background: rgba(217,70,239,0.18); border: 1px solid var(--primary); color: var(--primary);
+    margin-left: 8px; vertical-align: middle;
+  }
+  .stats-strip { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 12px; }
+  .stat-pill {
+    padding: 5px 11px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border);
+    color: var(--muted);
+  }
+  .stat-pill strong { color: var(--cyan); }
+  .scan-bar {
+    display: flex; gap: 10px; flex-wrap: wrap; align-items: center;
+    padding: 14px 24px; background: var(--surface); border-bottom: 1px solid var(--border);
+  }
+  select, input[type="text"], input[type="search"] {
+    background: var(--surface-2); border: 1px solid var(--border); color: var(--text);
+    padding: 8px 12px; border-radius: 9px; font-size: 13px; outline: none;
+  }
+  select:focus, input:focus { border-color: var(--primary); }
+  .btn {
+    padding: 8px 15px; border-radius: 9px; font-size: 13px; font-weight: 600; cursor: pointer;
+    border: 1px solid var(--border); background: var(--surface-2); color: var(--text); transition: .15s;
+  }
+  .btn:hover { border-color: var(--cyan); color: var(--cyan); }
+  .btn-primary {
+    background: linear-gradient(135deg, var(--primary), var(--purple)); border: none; color: #fff;
+  }
+  .btn-primary:hover { opacity: 0.92; color: #fff; }
+  .layout { display: grid; grid-template-columns: 310px 1fr; flex: 1; min-height: 0; }
+  @media (max-width: 960px) { .layout { grid-template-columns: 1fr; } }
+  aside {
+    border-right: 1px solid var(--border); background: rgba(15,16,24,0.7);
+    padding: 16px; display: flex; flex-direction: column; gap: 10px; max-height: calc(100vh - 130px); overflow-y: auto;
+  }
+  .scan-item {
+    padding: 11px 12px; border-radius: 11px; border: 1px solid var(--border);
+    background: var(--surface-2); cursor: pointer; transition: .15s;
+  }
+  .scan-item:hover, .scan-item.active { border-color: var(--primary); background: rgba(217,70,239,0.08); }
+  .scan-item .top { display: flex; justify-content: space-between; gap: 6px; align-items: center; }
+  .scan-item .target { font-weight: 700; font-size: 13px; word-break: break-all; }
+  .scan-item .meta { font-size: 11px; color: var(--muted); margin-top: 4px; display: flex; justify-content: space-between; }
+  .mod-badge {
+    font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 6px; text-transform: uppercase;
+    background: rgba(56,189,248,0.16); color: var(--cyan); white-space: nowrap;
+  }
+  main { padding: 20px 24px; overflow-y: auto; max-height: calc(100vh - 130px); }
+  .tabs { display: flex; gap: 8px; border-bottom: 1px solid var(--border); padding-bottom: 12px; margin-bottom: 18px; flex-wrap: wrap; }
+  .tab {
+    padding: 7px 14px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer;
+    color: var(--muted); background: transparent; border: 1px solid transparent;
+  }
+  .tab.active { color: #fff; background: rgba(217,70,239,0.16); border-color: var(--primary); }
+  .kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 18px; }
+  .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+  .kpi .lbl { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+  .kpi .val { font-size: 20px; font-weight: 800; color: var(--cyan); margin-top: 4px; word-break: break-all; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px; margin-bottom: 18px; }
+  .card h3 { font-size: 14px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th { text-align: left; padding: 9px 10px; color: var(--muted); font-size: 11px; text-transform: uppercase; border-bottom: 1px solid var(--border); }
+  td { padding: 8px 10px; border-bottom: 1px solid rgba(38,41,61,0.55); vertical-align: top; word-break: break-word; }
+  .mono { font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+  .pill { display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 700; }
+  .HIGH { background: rgba(16,185,129,0.18); color: #34d399; }
+  .MEDIUM { background: rgba(245,158,11,0.18); color: #fbbf24; }
+  .LOW { background: rgba(239,68,68,0.18); color: #f87171; }
+  .graph-wrap { display: grid; grid-template-columns: 1fr 290px; gap: 14px; }
+  @media (max-width: 1100px) { .graph-wrap { grid-template-columns: 1fr; } }
+  #graphCanvas {
+    width: 100%; height: 480px; background: #05060b; border: 1px solid var(--border);
+    border-radius: 12px; cursor: grab; display: block;
+  }
+  .inspector {
+    background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px;
+    padding: 14px; font-size: 12.5px; max-height: 480px; overflow-y: auto;
+  }
+  .export-bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+  .hidden { display: none !important; }
+  .status-toast { font-size: 12.5px; color: var(--cyan); }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div class="logo">DI</div>
+    <div><h1>DIOSINT Studio <span>v__DIOSINT_VERSION__</span></h1></div>
+  </div>
+  <div class="stats-strip" id="healthStrip">
+    <div class="stat-pill">Kayıtlı Tarama: <strong id="stScans">0</strong></div>
+    <div class="stat-pill">Önbellek: <strong id="stCache">0</strong></div>
+    <div class="stat-pill">YAML İmza: <strong id="stRules">0</strong></div>
+    <button class="btn" onclick="clearCache()">Önbelleği Temizle</button>
+  </div>
+</header>
+
+<div class="scan-bar">
+  <select id="scanModule">
+    <option value="full_recon">Full Target Recon (Otomatik)</option>
+    <option value="subdomains">Subdomains + DNS + Takeover</option>
+    <option value="rdap">RDAP / WHOIS</option>
+    <option value="web_recon">Web Recon &amp; .map</option>
+    <option value="ip">IP / ASN / RDAP</option>
+    <option value="username">Username (40+)</option>
+    <option value="email">Email OSINT</option>
+    <option value="phone">Phone Lookup</option>
+    <option value="geoint">GEOINT (lat,lon)</option>
+    <option value="darkweb">Dark Web (.onion)</option>
+  </select>
+  <input type="text" id="scanTarget" placeholder="Hedef girin (örn: example.com, 1.1.1.1, +90555...)" style="min-width:290px;flex:1" />
+  <label style="font-size:12.5px;display:flex;align-items:center;gap:6px;color:var(--muted)">
+    <input type="checkbox" id="scanPivot" /> --pivot
+  </label>
+  <label style="font-size:12.5px;display:flex;align-items:center;gap:6px;color:var(--muted)">
+    <input type="checkbox" id="scanNoCache" /> --no-cache
+  </label>
+  <button class="btn btn-primary" id="runScanBtn" onclick="launchScan()">Taramayı Başlat</button>
+  <span class="status-toast" id="scanStatus"></span>
+</div>
+
+<div class="layout">
+  <aside>
+    <input type="search" id="historySearch" placeholder="Tarama geçmişinde ara..." oninput="renderHistory()" />
+    <div id="historyList" style="display:flex;flex-direction:column;gap:8px"></div>
+  </aside>
+
+  <main>
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab('overview', this)">Genel Bakış &amp; Bulgular</button>
+      <button class="tab" onclick="switchTab('graph', this)">Etkileşimli Korelasyon Grafiği</button>
+      <button class="tab" onclick="switchTab('diff', this)">Görsel --diff Karşılaştırma</button>
+    </div>
+
+    <div id="tab-overview">
+      <div class="export-bar" id="exportBar"></div>
+      <div class="kpi-row" id="kpiRow"></div>
+      <div class="card">
+        <h3><span>Varlıklar (Entities)</span><input type="search" id="entSearch" placeholder="Filtrele..." oninput="renderCurrentScan()" /></h3>
+        <div style="overflow-x:auto">
+          <table><thead><tr><th>Tip</th><th>Değer</th><th>Kaynak</th><th>Güven</th><th>Gerekçe</th></tr></thead><tbody id="entBody"></tbody></table>
+        </div>
+      </div>
+      <div class="card">
+        <h3><span>Bulgular (Findings)</span><input type="search" id="fndSearch" placeholder="Filtrele..." oninput="renderCurrentScan()" /></h3>
+        <div style="overflow-x:auto">
+          <table><thead><tr><th>Seviye</th><th>Kategori</th><th>Anahtar</th><th>Değer</th><th>Güven</th></tr></thead><tbody id="fndBody"></tbody></table>
+        </div>
+      </div>
+    </div>
+
+    <div id="tab-graph" class="hidden">
+      <div class="card">
+        <h3><span>Entity Correlation Graph (Düğüme tıklayarak kanıtları inceleyin)</span><span class="mono" id="graphStats" style="color:var(--muted)"></span></h3>
+        <div class="graph-wrap">
+          <canvas id="graphCanvas"></canvas>
+          <div class="inspector" id="nodeInspector">
+            <p style="color:var(--muted)">Detayları görmek için grafikteki herhangi bir düğüme tıklayın.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="tab-diff" class="hidden">
+      <div class="card">
+        <h3><span>İki Tarama Oturumunu Karşılaştır (--diff)</span></h3>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px">
+          <select id="diffBase" style="flex:1;min-width:220px"></select>
+          <select id="diffCurr" style="flex:1;min-width:220px"></select>
+          <button class="btn btn-primary" onclick="runDiff()">Karşılaştır</button>
+        </div>
+        <div id="diffOutput"><p style="color:var(--muted);font-size:13px">Baz ve güncel tarama seçip Karşılaştır butonuna basın.</p></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+const TYPE_COLORS = {
+  domain: "#f97316", subdomain: "#fb923c", ip: "#ef4444", email: "#38bdf8",
+  username: "#4ade80", profile: "#a855f7", coordinates: "#facc15",
+  location: "#fde047", file: "#f472b6", phone: "#10b981", onion_url: "#dc2626"
+};
+let allScans = [];
+let currentScan = null;
+let graphState = { nodes: [], links: [], selected: null };
+
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+
+async function init() {
+  await Promise.all([loadHealth(), loadHistory()]);
+}
+
+async function loadHealth() {
+  const r = await fetch('/api/health');
+  const d = await r.json();
+  document.getElementById('stScans').textContent = d.saved_scans;
+  document.getElementById('stCache').textContent = `${d.cache.active_entries} kayıt`;
+  document.getElementById('stRules').textContent = `${d.plugins.platforms_count}P / ${d.plugins.tech_signatures_count}S`;
+}
+
+async function loadHistory() {
+  const r = await fetch('/api/scans?limit=100');
+  const d = await r.json();
+  allScans = d.scans || [];
+  renderHistory();
+  populateDiffSelects();
+  if (allScans.length && !currentScan) {
+    selectScan(allScans[0].scan_id);
+  }
+}
+
+function renderHistory() {
+  const q = (document.getElementById('historySearch').value || '').toLowerCase();
+  const list = document.getElementById('historyList');
+  const filtered = allScans.filter(s => (s.target + ' ' + s.module + ' ' + s.scan_id).toLowerCase().includes(q));
+  if (!filtered.length) {
+    list.innerHTML = '<div style="color:var(--muted);font-size:12.5px;padding:10px">Henüz tarama kaydı yok. Yukarıdan ilk taramayı başlatın.</div>';
+    return;
+  }
+  list.innerHTML = filtered.map(s => `
+    <div class="scan-item ${currentScan && currentScan.scan_id === s.scan_id ? 'active' : ''}" onclick="selectScan('${esc(s.scan_id)}')">
+      <div class="top"><span class="target">${esc(s.target)}</span><span class="mod-badge">${esc(s.module)}</span></div>
+      <div class="meta"><span>${esc((s.timestamp||'').slice(0,19).replace('T',' '))}</span><span>E:${s.entity_count} F:${s.finding_count}</span></div>
+    </div>
+  `).join('');
+}
+
+function populateDiffSelects() {
+  const opts = allScans.map(s => `<option value="${esc(s.scan_id)}">${esc(s.target)} [${esc(s.module)}] (${esc((s.timestamp||'').slice(0,16))})</option>`).join('');
+  document.getElementById('diffBase').innerHTML = opts;
+  document.getElementById('diffCurr').innerHTML = opts;
+  if (allScans.length >= 2) {
+    document.getElementById('diffCurr').value = allScans[0].scan_id;
+    document.getElementById('diffBase').value = allScans[1].scan_id;
+  }
+}
+
+async function selectScan(scanId) {
+  const r = await fetch(`/api/scans/${encodeURIComponent(scanId)}`);
+  if (!r.ok) return;
+  currentScan = await r.json();
+  renderHistory();
+  renderCurrentScan();
+  loadGraph(scanId);
+}
+
+function renderCurrentScan() {
+  if (!currentScan) return;
+  const sid = encodeURIComponent(currentScan.scan_id);
+  document.getElementById('exportBar').innerHTML = `
+    <a class="btn" href="/api/scans/${sid}/export/stix">STIX 2.1 İndir</a>
+    <a class="btn" href="/api/scans/${sid}/export/misp">MISP JSON İndir</a>
+    <a class="btn" href="/api/scans/${sid}/export/graphml">GraphML (Gephi/Neo4j)</a>
+    <a class="btn" href="/api/scans/${sid}/export/html" target="_blank">Executive HTML (PDF)</a>
+    <a class="btn" href="/api/scans/${sid}/export/json">Ham JSON</a>
+  `;
+  const ents = currentScan.entities || [];
+  const fnds = currentScan.findings || [];
+  const edges = currentScan.edges || [];
+  document.getElementById('kpiRow').innerHTML = `
+    <div class="kpi"><div class="lbl">Hedef</div><div class="val" style="font-size:15px">${esc(currentScan.target)}</div></div>
+    <div class="kpi"><div class="lbl">Modül</div><div class="val" style="font-size:15px;color:var(--primary)">${esc(currentScan.module)}</div></div>
+    <div class="kpi"><div class="lbl">Varlıklar</div><div class="val">${ents.length}</div></div>
+    <div class="kpi"><div class="lbl">Bulgular</div><div class="val">${fnds.length}</div></div>
+    <div class="kpi"><div class="lbl">İlişki Kenarları</div><div class="val">${edges.length}</div></div>
+  `;
+
+  const eq = (document.getElementById('entSearch').value || '').toLowerCase();
+  document.getElementById('entBody').innerHTML = ents
+    .filter(e => (e.entity_type + ' ' + e.value + ' ' + e.source).toLowerCase().includes(eq))
+    .map(e => `<tr>
+      <td><span class="mod-badge">${esc(e.entity_type)}</span></td>
+      <td class="mono">${esc(e.value)}</td>
+      <td>${esc(e.source)}</td>
+      <td><span class="pill ${esc(e.confidence?.level || 'MEDIUM')}">${esc(e.confidence?.level || 'MEDIUM')} ${Math.round((e.confidence?.score||0)*100)}%</span></td>
+      <td style="color:var(--muted)">${esc(e.confidence?.reason || '')}</td>
+    </tr>`).join('') || '<tr><td colspan="5" style="color:var(--muted)">Varlık bulunamadı.</td></tr>';
+
+  const fq = (document.getElementById('fndSearch').value || '').toLowerCase();
+  document.getElementById('fndBody').innerHTML = fnds
+    .filter(f => (f.category + ' ' + f.key + ' ' + JSON.stringify(f.value)).toLowerCase().includes(fq))
+    .map(f => `<tr>
+      <td><span class="pill ${f.severity==='critical'||f.severity==='high'?'LOW':f.severity==='medium'?'MEDIUM':'HIGH'}">${esc((f.severity||'info').toUpperCase())}</span></td>
+      <td>${esc(f.category)}</td>
+      <td class="mono">${esc(f.key)}</td>
+      <td class="mono">${esc(typeof f.value === 'object' ? JSON.stringify(f.value) : f.value)}</td>
+      <td><span class="pill ${esc(f.confidence?.level || 'MEDIUM')}">${esc(f.confidence?.level || 'MEDIUM')}</span></td>
+    </tr>`).join('') || '<tr><td colspan="5" style="color:var(--muted)">Bulgu bulunamadı.</td></tr>';
+}
+
+async function loadGraph(scanId) {
+  const r = await fetch(`/api/scans/${encodeURIComponent(scanId)}/graph`);
+  if (!r.ok) return;
+  const g = await r.json();
+  document.getElementById('graphStats').textContent = `${g.nodes.length} düğüm • ${g.links.length} kenar`;
+  layoutAndDrawGraph(g.nodes, g.links);
+}
+
+function layoutAndDrawGraph(nodes, links) {
+  const canvas = document.getElementById('graphCanvas');
+  const rect = canvas.getBoundingClientRect();
+  const w = canvas.width = Math.max(620, rect.width || 720);
+  const h = canvas.height = 480;
+  const cx = w / 2, cy = h / 2;
+  const radius = Math.min(w, h) * 0.36;
+
+  const positioned = nodes.map((n, i) => {
+    const angle = (2 * Math.PI * i) / Math.max(1, nodes.length);
+    return {
+      ...n,
+      x: nodes.length === 1 ? cx : cx + radius * Math.cos(angle),
+      y: nodes.length === 1 ? cy : cy + radius * Math.sin(angle),
+    };
+  });
+  graphState = { nodes: positioned, links, selected: null };
+  drawGraph();
+}
+
+function drawGraph() {
+  const canvas = document.getElementById('graphCanvas');
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  const byId = Object.fromEntries(graphState.nodes.map(n => [n.id, n]));
+  ctx.lineWidth = 1.4;
+  for (const lk of graphState.links) {
+    const a = byId[lk.source], b = byId[lk.target];
+    if (!a || !b) continue;
+    ctx.strokeStyle = 'rgba(217,70,239,0.45)';
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+    const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+    ctx.fillStyle = '#94a3b8'; ctx.font = '10px sans-serif';
+    ctx.fillText(lk.edge_type, mx + 4, my - 3);
+  }
+
+  for (const n of graphState.nodes) {
+    const col = TYPE_COLORS[n.type] || '#38bdf8';
+    const isSel = graphState.selected && graphState.selected.id === n.id;
+    ctx.beginPath();
+    ctx.arc(n.x, n.y, isSel ? 17 : 13, 0, Math.PI * 2);
+    ctx.fillStyle = col;
+    ctx.shadowColor = col; ctx.shadowBlur = isSel ? 18 : 8;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = isSel ? '#ffffff' : '#0f1018';
+    ctx.lineWidth = isSel ? 2.5 : 1.5;
+    ctx.stroke();
+
+    ctx.fillStyle = '#f8fafc'; ctx.font = '11px monospace';
+    const lbl = n.label.length > 26 ? n.label.slice(0, 24) + '..' : n.label;
+    ctx.fillText(lbl, n.x - 24, n.y + 26);
+  }
+}
+
+document.getElementById('graphCanvas').addEventListener('click', (ev) => {
+  const canvas = ev.target;
+  const rect = canvas.getBoundingClientRect();
+  const x = (ev.clientX - rect.left) * (canvas.width / rect.width);
+  const y = (ev.clientY - rect.top) * (canvas.height / rect.height);
+  const hit = graphState.nodes.find(n => Math.hypot(n.x - x, n.y - y) <= 18);
+  graphState.selected = hit || null;
+  drawGraph();
+  const box = document.getElementById('nodeInspector');
+  if (!hit) {
+    box.innerHTML = '<p style="color:var(--muted)">Detayları görmek için bir düğüme tıklayın.</p>';
+    return;
+  }
+  box.innerHTML = `
+    <div style="margin-bottom:8px"><span class="mod-badge">${esc(hit.type)}</span> <span class="pill ${esc(hit.confidence?.level||'MEDIUM')}">${esc(hit.confidence?.level||'MEDIUM')} ${Math.round((hit.confidence?.score||0)*100)}%</span></div>
+    <div class="mono" style="font-weight:700;margin-bottom:8px;color:var(--cyan)">${esc(hit.label)}</div>
+    <div style="color:var(--muted);margin-bottom:10px">Kaynak: ${esc(hit.source)}<br/>Gerekçe: ${esc(hit.confidence?.reason || '—')}</div>
+    <pre style="white-space:pre-wrap;font-size:11px;color:#cbd5e1;background:#0a0c14;padding:8px;border-radius:8px">${esc(JSON.stringify(hit.attributes || {}, null, 2))}</pre>
+  `;
+});
+
+async function runDiff() {
+  const b = document.getElementById('diffBase').value;
+  const c = document.getElementById('diffCurr').value;
+  if (!b || !c) return;
+  const r = await fetch(`/api/diff?baseline=${encodeURIComponent(b)}&current=${encodeURIComponent(c)}`);
+  const d = await r.json();
+  const rows = [
+    ...(d.added||[]).map(x => `<tr><td><span class="pill HIGH">+ EKLENDİ</span></td><td>${esc(x.kind)}:${esc(x.type)}</td><td class="mono">${esc(x.value)}</td></tr>`),
+    ...(d.removed||[]).map(x => `<tr><td><span class="pill LOW">- EKSİLDİ</span></td><td>${esc(x.kind)}:${esc(x.type)}</td><td class="mono">${esc(x.value)}</td></tr>`),
+    ...(d.changed||[]).map(x => `<tr><td><span class="pill MEDIUM">~ DEĞİŞTİ</span></td><td>${esc(x.kind)}:${esc(x.type)}</td><td class="mono">${esc(x.key)} (${esc(JSON.stringify(x.changes))})</td></tr>`),
+  ].join('') || '<tr><td colspan="3" style="color:var(--muted)">İki tarama arasında değişiklik yok.</td></tr>';
+  document.getElementById('diffOutput').innerHTML = `
+    <div style="margin-bottom:10px;font-size:13px">
+      <strong style="color:#34d399">+${d.counts.added} Eklenen</strong> •
+      <strong style="color:#f87171">-${d.counts.removed} Eksilen</strong> •
+      <strong style="color:#fbbf24">~${d.counts.changed} Değişen</strong> •
+      <span style="color:var(--muted)">=${d.counts.unchanged} Değişmeyen</span>
+    </div>
+    <table><thead><tr><th>Durum</th><th>Tür</th><th>Detay</th></tr></thead><tbody>${rows}</tbody></table>
+  `;
+}
+
+async function launchScan() {
+  const mod = document.getElementById('scanModule').value;
+  const target = document.getElementById('scanTarget').value.trim();
+  if (!target) return;
+  const btn = document.getElementById('runScanBtn');
+  const st = document.getElementById('scanStatus');
+  btn.disabled = true; st.textContent = 'Tarama çalışıyor...';
+  try {
+    const r = await fetch('/api/scan', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        module: mod,
+        target,
+        pivot: document.getElementById('scanPivot').checked,
+        no_cache: document.getElementById('scanNoCache').checked,
+      }),
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.detail || 'Tarama başarısız');
+    st.textContent = `Tamamlandı (${d.scan_id})`;
+    await Promise.all([loadHealth(), loadHistory()]);
+    await selectScan(d.scan_id);
+  } catch (e) {
+    st.textContent = 'Hata: ' + e.message;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function clearCache() {
+  await fetch('/api/cache/clear', { method: 'POST' });
+  await loadHealth();
+}
+
+function switchTab(name, el) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  ['overview', 'graph', 'diff'].forEach(t => {
+    document.getElementById('tab-' + t).classList.toggle('hidden', t !== name);
+  });
+  if (name === 'graph' && currentScan) loadGraph(currentScan.scan_id);
+}
+
+init();
+</script>
+</body>
+</html>

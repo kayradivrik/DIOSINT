@@ -1,0 +1,938 @@
+"""
+core/normalizer.py — Modül Çıktılarını Standart ScanSession Modeline Dönüştürür
+================================================================================
+Her OSINT modülünün ham çıktısını normalize edilmiş Entity, Finding, Edge ve
+ConfidenceScore kayıtlarına çevirir; böylece SQLite veritabanı, --diff motoru,
+NetworkX grafiği ve STIX/MISP/GraphML dışa aktarıcıları tek tip veriyle çalışır.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from core.confidence import evaluate_confidence
+from core.models import ConfidenceScore, Edge, Entity, Finding, ScanSession
+from utils.validators import infer_target_type, is_valid_ip, sanitize_domain
+
+
+def _conf_from_dict(raw: Any, fallback_evidence: str = "passive_third_party") -> ConfidenceScore:
+    if isinstance(raw, ConfidenceScore):
+        return raw
+    if isinstance(raw, dict) and "level" in raw:
+        return ConfidenceScore.from_dict(raw)
+    return evaluate_confidence(fallback_evidence)
+
+
+def build_scan_session(
+    module: str,
+    target: str,
+    raw_result: Any,
+    *,
+    target_type: str | None = None,
+) -> ScanSession:
+    """Ham modül sonucundan tam normalize edilmiş ScanSession üretir."""
+    inferred_type = target_type or infer_target_type(target)
+    session = ScanSession(
+        target=str(target),
+        target_type=inferred_type,
+        module=module,
+        raw_result=raw_result,
+    )
+
+    mod = module.lower()
+    if mod in ("username", "username_lookup"):
+        _normalize_username(session, raw_result)
+    elif mod in ("subdomains", "subdomain_recon"):
+        _normalize_subdomains(session, raw_result)
+    elif mod in ("ip", "ip_lookup"):
+        _normalize_ip(session, raw_result)
+    elif mod in ("email", "email_osint"):
+        _normalize_email(session, raw_result)
+    elif mod in ("web_recon", "scrape", "scraper"):
+        _normalize_web_recon(session, raw_result)
+    elif mod in ("exif", "exif_metadata", "forensics", "metadata"):
+        _normalize_metadata(session, raw_result)
+    elif mod == "geoint":
+        _normalize_geoint(session, raw_result)
+    elif mod == "darkweb":
+        _normalize_darkweb(session, raw_result)
+    elif mod in ("phone", "phone_lookup"):
+        _normalize_phone(session, raw_result)
+    elif mod == "shodan":
+        _normalize_shodan(session, raw_result)
+    elif mod in ("vt", "virustotal"):
+        _normalize_virustotal(session, raw_result)
+    elif mod in ("rdap", "whois"):
+        _normalize_rdap(session, raw_result)
+    else:
+        _normalize_generic(session, raw_result)
+
+    session.summary = {
+        "entities_count": len(session.entities),
+        "findings_count": len(session.findings),
+        "edges_count": len(session.edges),
+    }
+    return session
+
+
+def _normalize_username(session: ScanSession, raw: Any) -> None:
+    root = Entity(
+        entity_type="username",
+        value=session.target,
+        confidence=evaluate_confidence("api_verified", reason="Tarama başlangıç kullanıcı adı"),
+        source="username_lookup",
+    )
+    session.add_entity(root)
+
+    items = raw if isinstance(raw, list) else []
+    for item in items:
+        if not isinstance(item, dict):
+            # PlatformResult dataclass desteği
+            found = getattr(item, "found", False)
+            if not found:
+                continue
+            item = {
+                "platform": getattr(item, "platform", ""),
+                "category": getattr(item, "category", ""),
+                "value": getattr(item, "url", ""),
+                "status_code": getattr(item, "status_code", None),
+                "metadata": getattr(item, "metadata", {}) or {},
+                "confidence": getattr(item, "confidence", None),
+            }
+        elif not item.get("found", True):
+            continue
+
+        url = item.get("value") or item.get("url") or ""
+        platform = item.get("platform", "Unknown")
+        if not url:
+            continue
+
+        meta = dict(item.get("metadata") or {})
+        conf = _conf_from_dict(item.get("confidence"), "content_match")
+
+        profile_ent = Entity(
+            entity_type="profile",
+            value=url,
+            attributes={
+                "platform": platform,
+                "category": item.get("category", ""),
+                "status_code": item.get("status_code"),
+                **{k: v for k, v in meta.items() if v is not None},
+            },
+            confidence=conf,
+            source=f"username:{platform}",
+        )
+        session.add_entity(profile_ent)
+        session.add_edge(
+            Edge(
+                source_type="username",
+                source_value=session.target,
+                target_type="profile",
+                target_value=url,
+                edge_type="HAS_PROFILE",
+                confidence=conf,
+                source=f"username:{platform}",
+                attributes={"platform": platform},
+            )
+        )
+
+        # GitHub metadata'sından e-posta / blog / twitter çıkarımı
+        for gh_email in meta.get("emails", []) or []:
+            email_conf = evaluate_confidence(
+                "api_verified",
+                reason="GitHub açık profil veya commit kayıtlarından çıkarıldı",
+            )
+            session.add_entity(
+                Entity(
+                    entity_type="email",
+                    value=gh_email,
+                    attributes={"discovered_via": "github_metadata"},
+                    confidence=email_conf,
+                    source="username:GitHub",
+                )
+            )
+            session.add_edge(
+                Edge(
+                    source_type="username",
+                    source_value=session.target,
+                    target_type="email",
+                    target_value=gh_email,
+                    edge_type="HAS_EMAIL",
+                    confidence=email_conf,
+                    source="username:GitHub",
+                )
+            )
+
+        blog = meta.get("blog")
+        if isinstance(blog, str) and blog.strip():
+            blog_domain = sanitize_domain(blog)
+            if blog_domain and "." in blog_domain:
+                blog_conf = evaluate_confidence("api_verified", reason="GitHub profil blog bağlantısı")
+                session.add_entity(
+                    Entity(
+                        entity_type="domain",
+                        value=blog_domain,
+                        attributes={"url": blog},
+                        confidence=blog_conf,
+                        source="username:GitHub",
+                    )
+                )
+                session.add_edge(
+                    Edge(
+                        source_type="username",
+                        source_value=session.target,
+                        target_type="domain",
+                        target_value=blog_domain,
+                        edge_type="LINKED_DOMAIN",
+                        confidence=blog_conf,
+                        source="username:GitHub",
+                    )
+                )
+
+
+def _normalize_subdomains(session: ScanSession, raw: Any) -> None:
+    if not isinstance(raw, dict):
+        return
+    domain = raw.get("domain") or sanitize_domain(session.target)
+    session.target_type = "domain"
+    root = Entity(
+        entity_type="domain",
+        value=domain,
+        attributes={"dns_records": raw.get("dns_records", {})},
+        confidence=evaluate_confidence("dns_direct", reason="Hedef kök alan adı"),
+        source="subdomain_recon",
+    )
+    session.add_entity(root)
+
+    details_map: dict[str, dict[str, Any]] = {}
+    for entry in raw.get("subdomain_details", []) or []:
+        if isinstance(entry, dict) and entry.get("subdomain"):
+            details_map[entry["subdomain"].lower()] = entry
+
+    for sub in raw.get("subdomains", []) or []:
+        detail = details_map.get(sub.lower(), {})
+        sources = detail.get("sources", [])
+        conf = _conf_from_dict(
+            detail.get("confidence"),
+            "multi_source_passive" if len(sources) > 1 else "passive_ct_log",
+        )
+        dns_info = detail.get("dns", {})
+        attrs = {
+            "sources": sources,
+            "ips": dns_info.get("A", []) + dns_info.get("AAAA", []),
+            "cname": dns_info.get("CNAME", []),
+        }
+        session.add_entity(
+            Entity(
+                entity_type="subdomain",
+                value=sub,
+                attributes=attrs,
+                confidence=conf,
+                source=",".join(sources) if sources else "subdomain_recon",
+            )
+        )
+        if sub.lower() != domain.lower():
+            session.add_edge(
+                Edge(
+                    source_type="domain",
+                    source_value=domain,
+                    target_type="subdomain",
+                    target_value=sub,
+                    edge_type="HAS_SUBDOMAIN",
+                    confidence=conf,
+                    source="subdomain_recon",
+                )
+            )
+        for ip_val in attrs["ips"]:
+            if is_valid_ip(ip_val):
+                ip_conf = evaluate_confidence("dns_direct", reason=f"{sub} A/AAAA kaydı")
+                session.add_entity(
+                    Entity(entity_type="ip", value=ip_val, confidence=ip_conf, source="dns_doh")
+                )
+                session.add_edge(
+                    Edge(
+                        source_type="subdomain",
+                        source_value=sub,
+                        target_type="ip",
+                        target_value=ip_val,
+                        edge_type="RESOLVES_TO",
+                        confidence=ip_conf,
+                        source="dns_doh",
+                    )
+                )
+
+    # Kök DNS kayıtları (A, AAAA, MX, NS, TXT, CNAME)
+    dns_recs = raw.get("dns_records", {}) or {}
+    for rtype, vals in dns_recs.items():
+        if vals:
+            session.add_finding(
+                Finding(
+                    category="dns_record",
+                    key=f"{domain}:{rtype}",
+                    value=vals,
+                    severity="info",
+                    confidence=evaluate_confidence("dns_direct"),
+                    source="dns_doh",
+                )
+            )
+            if rtype in ("A", "AAAA"):
+                for ip_val in vals:
+                    if is_valid_ip(ip_val):
+                        ip_conf = evaluate_confidence("dns_direct", reason=f"{domain} {rtype} kaydı")
+                        session.add_entity(
+                            Entity(entity_type="ip", value=ip_val, confidence=ip_conf, source="dns_doh")
+                        )
+                        session.add_edge(
+                            Edge(
+                                source_type="domain",
+                                source_value=domain,
+                                target_type="ip",
+                                target_value=ip_val,
+                                edge_type="RESOLVES_TO",
+                                confidence=ip_conf,
+                                source="dns_doh",
+                            )
+                        )
+
+    # Pasif CNAME dangling / subdomain takeover sinyalleri
+    for sig in raw.get("takeover_signals", []) or []:
+        sig_conf = _conf_from_dict(sig.get("confidence"), "heuristic_signal")
+        session.add_finding(
+            Finding(
+                category="takeover_signal",
+                key=sig.get("subdomain", domain),
+                value=f"{sig.get('provider')} -> {sig.get('cname')}",
+                severity=sig.get("risk", "medium"),
+                confidence=sig_conf,
+                source="passive_cname_check",
+                details=sig,
+            )
+        )
+
+
+def _normalize_ip(session: ScanSession, raw: Any) -> None:
+    if not isinstance(raw, dict):
+        return
+    query_ip = raw.get("query_ip") or raw.get("ip") or session.target
+    geo = raw.get("geolocation", {}) or {}
+    conf = _conf_from_dict(raw.get("confidence"), "api_verified")
+
+    ip_attrs = {
+        "country": geo.get("country"),
+        "country_code": geo.get("countryCode") or geo.get("country_code"),
+        "city": geo.get("city"),
+        "isp": geo.get("isp"),
+        "org": geo.get("org"),
+        "asn": geo.get("as"),
+        "proxy": geo.get("proxy"),
+        "hosting": geo.get("hosting"),
+        "reverse_dns": raw.get("reverse_dns"),
+    }
+    session.add_entity(
+        Entity(entity_type="ip", value=query_ip, attributes=ip_attrs, confidence=conf, source="ip_lookup")
+    )
+
+    if raw.get("is_domain") and session.target.lower() != query_ip.lower():
+        session.add_entity(
+            Entity(
+                entity_type="domain",
+                value=session.target,
+                confidence=evaluate_confidence("dns_direct"),
+                source="ip_lookup",
+            )
+        )
+        session.add_edge(
+            Edge(
+                source_type="domain",
+                source_value=session.target,
+                target_type="ip",
+                target_value=query_ip,
+                edge_type="RESOLVES_TO",
+                confidence=evaluate_confidence("dns_direct"),
+                source="ip_lookup",
+            )
+        )
+
+    for resolved in raw.get("resolved_ips", []) or []:
+        if is_valid_ip(resolved) and resolved != query_ip:
+            session.add_entity(
+                Entity(entity_type="ip", value=resolved, confidence=evaluate_confidence("dns_direct"), source="ip_lookup")
+            )
+            if raw.get("is_domain"):
+                session.add_edge(
+                    Edge(
+                        source_type="domain",
+                        source_value=session.target,
+                        target_type="ip",
+                        target_value=resolved,
+                        edge_type="RESOLVES_TO",
+                        confidence=evaluate_confidence("dns_direct"),
+                        source="ip_lookup",
+                    )
+                )
+
+    rev_dns = raw.get("reverse_dns")
+    if rev_dns and rev_dns not in ("None", "-") and not str(rev_dns).startswith("Error"):
+        ptr_conf = evaluate_confidence("dns_direct", reason="PTR Ters DNS kaydı")
+        session.add_entity(
+            Entity(entity_type="domain", value=str(rev_dns), confidence=ptr_conf, source="ptr_dns")
+        )
+        session.add_edge(
+            Edge(
+                source_type="ip",
+                source_value=query_ip,
+                target_type="domain",
+                target_value=str(rev_dns),
+                edge_type="REVERSE_DNS",
+                confidence=ptr_conf,
+                source="ptr_dns",
+            )
+        )
+
+    if geo.get("lat") is not None and geo.get("lon") is not None:
+        coord_val = f"{geo['lat']},{geo['lon']}"
+        loc_conf = evaluate_confidence("passive_third_party", reason="IP coğrafi konum tahmini (ISP/şehir düzeyi)")
+        session.add_entity(
+            Entity(
+                entity_type="coordinates",
+                value=coord_val,
+                attributes={"lat": geo["lat"], "lon": geo["lon"], "city": geo.get("city"), "country": geo.get("country")},
+                confidence=loc_conf,
+                source="ip_api",
+            )
+        )
+        session.add_edge(
+            Edge(
+                source_type="ip",
+                source_value=query_ip,
+                target_type="coordinates",
+                target_value=coord_val,
+                edge_type="LOCATED_AT",
+                confidence=loc_conf,
+                source="ip_api",
+            )
+        )
+
+    session.add_finding(
+        Finding(
+            category="ip_intel",
+            key=query_ip,
+            value={k: v for k, v in ip_attrs.items() if v is not None},
+            severity="medium" if geo.get("proxy") else "info",
+            confidence=conf,
+            source="ip_lookup",
+        )
+    )
+
+
+def _normalize_email(session: ScanSession, raw: Any) -> None:
+    if not isinstance(raw, dict) or raw.get("error"):
+        return
+    email = raw.get("email", session.target)
+    domain = raw.get("domain", "")
+    session.target_type = "email"
+
+    email_conf = evaluate_confidence("api_verified", reason="RFC 5322 doğrulandı")
+    session.add_entity(
+        Entity(
+            entity_type="email",
+            value=email,
+            attributes={
+                "provider": raw.get("provider"),
+                "mx_record_exists": raw.get("mx_record_exists"),
+                "mx_records": raw.get("mx_records", []),
+                "breach_count": raw.get("breach_count", 0),
+                "registered_count": raw.get("registered_count", 0),
+            },
+            confidence=email_conf,
+            source="email_osint",
+        )
+    )
+
+    if domain:
+        dom_conf = evaluate_confidence("dns_direct" if raw.get("mx_record_exists") else "passive_third_party")
+        session.add_entity(Entity(entity_type="domain", value=domain, confidence=dom_conf, source="email_osint"))
+        session.add_edge(
+            Edge(
+                source_type="email",
+                source_value=email,
+                target_type="domain",
+                target_value=domain,
+                edge_type="BELONGS_TO_DOMAIN",
+                confidence=dom_conf,
+                source="email_osint",
+            )
+        )
+
+    for srv_name, srv_info in (raw.get("registered_services") or {}).items():
+        if isinstance(srv_info, dict) and srv_info.get("registered"):
+            srv_conf = _conf_from_dict(srv_info.get("confidence"), "content_match")
+            val = f"{srv_name}:{email}"
+            session.add_entity(
+                Entity(
+                    entity_type="service_account",
+                    value=val,
+                    attributes={"service": srv_name, "details": srv_info.get("details", "")},
+                    confidence=srv_conf,
+                    source=f"email:{srv_name}",
+                )
+            )
+            session.add_edge(
+                Edge(
+                    source_type="email",
+                    source_value=email,
+                    target_type="service_account",
+                    target_value=val,
+                    edge_type="REGISTERED_ON",
+                    confidence=srv_conf,
+                    source=f"email:{srv_name}",
+                )
+            )
+
+    for breach in raw.get("breaches", []) or []:
+        if isinstance(breach, dict) and "Name" in breach:
+            session.add_finding(
+                Finding(
+                    category="data_breach",
+                    key=breach["Name"],
+                    value=breach.get("BreachDate", ""),
+                    severity="high",
+                    confidence=evaluate_confidence("breach_api"),
+                    source="hibp",
+                    details={"data_classes": breach.get("DataClasses", [])},
+                )
+            )
+
+
+def _normalize_web_recon(session: ScanSession, raw: Any) -> None:
+    if not isinstance(raw, dict):
+        return
+    domain = raw.get("domain") or sanitize_domain(session.target)
+    url = raw.get("url") or session.target
+    session.target_type = "url"
+
+    ssl_cert = raw.get("ssl_cert", {}) or {}
+    dns_sec = raw.get("dns_security", {}) or {}
+    sec_hdrs = raw.get("security_headers", {}) or {}
+
+    session.add_entity(
+        Entity(
+            entity_type="domain",
+            value=domain,
+            attributes={
+                "url": url,
+                "status_code": raw.get("status_code"),
+                "title": raw.get("title"),
+                "security_grade": sec_hdrs.get("grade"),
+                "security_score": sec_hdrs.get("score"),
+                "ssl_issuer": ssl_cert.get("issuer"),
+                "ssl_expires": ssl_cert.get("expires"),
+                "ssl_tls_version": ssl_cert.get("tls_version"),
+                "spf": dns_sec.get("spf"),
+                "dmarc": dns_sec.get("dmarc"),
+            },
+            confidence=evaluate_confidence("api_verified", reason="Doğrudan pasif HTTP/TLS incelemesi"),
+            source="web_recon",
+        )
+    )
+
+    if ssl_cert:
+        session.add_finding(
+            Finding(
+                category="ssl_certificate",
+                key=domain,
+                value={
+                    "valid": ssl_cert.get("valid"),
+                    "issuer": ssl_cert.get("issuer"),
+                    "subject": ssl_cert.get("subject"),
+                    "expires": ssl_cert.get("expires"),
+                    "tls_version": ssl_cert.get("tls_version"),
+                },
+                severity="info" if ssl_cert.get("valid") else "high",
+                confidence=evaluate_confidence("ssl_peer_cert"),
+                source="ssl_inspect",
+            )
+        )
+
+    if sec_hdrs:
+        session.add_finding(
+            Finding(
+                category="security_headers",
+                key=domain,
+                value={"grade": sec_hdrs.get("grade"), "score": sec_hdrs.get("score")},
+                severity="low" if (sec_hdrs.get("score") or 0) < 50 else "info",
+                confidence=evaluate_confidence("api_verified", reason="HTTP yanıt başlıkları"),
+                source="web_recon",
+                details=sec_hdrs.get("details", {}),
+            )
+        )
+
+    for cat, techs in (raw.get("technologies") or {}).items():
+        for tech in techs:
+            session.add_finding(
+                Finding(
+                    category="technology",
+                    key=f"{cat}:{tech}",
+                    value=tech,
+                    severity="info",
+                    confidence=evaluate_confidence("html_signature"),
+                    source="web_recon",
+                )
+            )
+
+    for audit_name, audit_val in (raw.get("security_audits") or {}).items():
+        if isinstance(audit_val, dict):
+            st = audit_val.get("status", "info")
+            sev = "critical" if st == "critical" else "medium" if st == "warn" else "info"
+            session.add_finding(
+                Finding(
+                    category="security_audit",
+                    key=audit_name,
+                    value=audit_val.get("details", ""),
+                    severity=sev,
+                    confidence=evaluate_confidence("content_match"),
+                    source="web_recon",
+                    details=audit_val,
+                )
+            )
+
+    for smap in raw.get("source_maps", []) or []:
+        if isinstance(smap, dict) and smap.get("accessible"):
+            session.add_finding(
+                Finding(
+                    category="source_map",
+                    key=smap.get("map_url", ""),
+                    value=f"HTTP {smap.get('status_code')}",
+                    severity="medium",
+                    confidence=evaluate_confidence("content_match", reason="Erişilebilir .map kaynak haritası"),
+                    source="web_recon",
+                    details=smap,
+                )
+            )
+
+    for email in raw.get("emails", []) or []:
+        e_conf = evaluate_confidence("content_match", reason="Web sayfası HTML içeriğinden çıkarıldı")
+        session.add_entity(Entity(entity_type="email", value=email, confidence=e_conf, source="web_recon"))
+        session.add_edge(
+            Edge(
+                source_type="domain",
+                source_value=domain,
+                target_type="email",
+                target_value=email,
+                edge_type="MENTIONS_EMAIL",
+                confidence=e_conf,
+                source="web_recon",
+            )
+        )
+
+
+def _normalize_metadata(session: ScanSession, raw: Any) -> None:
+    if not isinstance(raw, dict) or raw.get("error"):
+        return
+    fname = raw.get("file_name", session.target)
+    session.target_type = "file"
+    conf = evaluate_confidence("embedded_metadata")
+
+    session.add_entity(
+        Entity(
+            entity_type="file",
+            value=fname,
+            attributes={
+                "file_type": raw.get("file_type", raw.get("format", "unknown")),
+                "file_size_kb": raw.get("file_size_kb"),
+                "metadata": raw.get("metadata", {}),
+            },
+            confidence=conf,
+            source="metadata_extractor",
+        )
+    )
+
+    for k, v in (raw.get("metadata") or {}).items():
+        session.add_finding(
+            Finding(
+                category="file_metadata",
+                key=str(k),
+                value=v,
+                severity="info",
+                confidence=conf,
+                source="metadata_extractor",
+            )
+        )
+
+    gps = raw.get("gps") or {}
+    if gps.get("latitude") is not None and gps.get("longitude") is not None:
+        coord = f"{gps['latitude']},{gps['longitude']}"
+        session.add_entity(
+            Entity(
+                entity_type="coordinates",
+                value=coord,
+                attributes=gps,
+                confidence=conf,
+                source="exif_gps",
+            )
+        )
+        session.add_edge(
+            Edge(
+                source_type="file",
+                source_value=fname,
+                target_type="coordinates",
+                target_value=coord,
+                edge_type="CAPTURED_AT",
+                confidence=conf,
+                source="exif_gps",
+            )
+        )
+
+    for em in raw.get("extracted_emails", []) or []:
+        session.add_entity(Entity(entity_type="email", value=em, confidence=conf, source="document_metadata"))
+        session.add_edge(
+            Edge(
+                source_type="file",
+                source_value=fname,
+                target_type="email",
+                target_value=em,
+                edge_type="AUTHORED_BY",
+                confidence=conf,
+                source="document_metadata",
+            )
+        )
+
+
+def _normalize_geoint(session: ScanSession, raw: Any) -> None:
+    if not isinstance(raw, dict) or not raw:
+        return
+    session.target_type = "coordinates"
+    conf = evaluate_confidence("api_verified", reason="OpenStreetMap Nominatim ters coğrafi kodlama")
+    session.add_entity(
+        Entity(
+            entity_type="coordinates",
+            value=session.target,
+            attributes={"display_name": raw.get("display_name"), "address": raw.get("address", {})},
+            confidence=conf,
+            source="nominatim",
+        )
+    )
+    if raw.get("display_name"):
+        session.add_entity(
+            Entity(
+                entity_type="location",
+                value=raw["display_name"],
+                attributes=raw.get("address", {}),
+                confidence=conf,
+                source="nominatim",
+            )
+        )
+        session.add_edge(
+            Edge(
+                source_type="coordinates",
+                source_value=session.target,
+                target_type="location",
+                target_value=raw["display_name"],
+                edge_type="RESOLVES_TO_ADDRESS",
+                confidence=conf,
+                source="nominatim",
+            )
+        )
+
+
+def _normalize_darkweb(session: ScanSession, raw: Any) -> None:
+    items = raw if isinstance(raw, list) else []
+    conf = evaluate_confidence("darkweb_index")
+    session.add_entity(
+        Entity(entity_type="keyword", value=session.target, confidence=conf, source="darkweb")
+    )
+    for item in items:
+        if isinstance(item, dict) and item.get("url"):
+            session.add_entity(
+                Entity(
+                    entity_type="onion_url",
+                    value=item["url"],
+                    attributes={"title": item.get("title", ""), "snippet": item.get("snippet", "")},
+                    confidence=conf,
+                    source="ahmia",
+                )
+            )
+            session.add_edge(
+                Edge(
+                    source_type="keyword",
+                    source_value=session.target,
+                    target_type="onion_url",
+                    target_value=item["url"],
+                    edge_type="MENTIONED_ON",
+                    confidence=conf,
+                    source="ahmia",
+                )
+            )
+
+
+def _normalize_phone(session: ScanSession, raw: Any) -> None:
+    if not isinstance(raw, dict):
+        return
+    session.target_type = "phone"
+    conf = evaluate_confidence("content_match", reason="Uluslararası telefon öneki doğrulaması")
+    session.add_entity(
+        Entity(
+            entity_type="phone",
+            value=raw.get("value", session.target),
+            attributes=raw.get("context", {}),
+            confidence=conf,
+            source="phone_lookup",
+        )
+    )
+
+
+def _normalize_shodan(session: ScanSession, raw: Any) -> None:
+    if not isinstance(raw, dict):
+        return
+    conf = evaluate_confidence("api_verified", reason="Shodan API yanıtı")
+    for item in raw.get("results", []) or []:
+        ip = item.get("ip")
+        if ip:
+            session.add_entity(
+                Entity(
+                    entity_type="ip",
+                    value=ip,
+                    attributes={"port": item.get("port"), "org": item.get("org"), "product": item.get("product")},
+                    confidence=conf,
+                    source="shodan",
+                )
+            )
+            for cve in item.get("vulns", []) or []:
+                session.add_finding(
+                    Finding(
+                        category="vulnerability",
+                        key=f"{ip}:{cve}",
+                        value=cve,
+                        severity="high",
+                        confidence=conf,
+                        source="shodan",
+                    )
+                )
+
+
+def _normalize_virustotal(session: ScanSession, raw: Any) -> None:
+    if not isinstance(raw, dict) or raw.get("error"):
+        return
+    conf = evaluate_confidence("api_verified", reason="VirusTotal v3 API")
+    malicious = int(raw.get("malicious", 0))
+    session.add_entity(
+        Entity(
+            entity_type=raw.get("type", session.target_type),
+            value=raw.get("target", session.target),
+            attributes={"malicious": malicious, "suspicious": raw.get("suspicious", 0), "reputation": raw.get("reputation", 0)},
+            confidence=conf,
+            source="virustotal",
+        )
+    )
+    session.add_finding(
+        Finding(
+            category="reputation",
+            key=raw.get("target", session.target),
+            value={"malicious": malicious, "suspicious": raw.get("suspicious", 0)},
+            severity="critical" if malicious > 0 else "info",
+            confidence=conf,
+            source="virustotal",
+        )
+    )
+
+
+def _normalize_rdap(session: ScanSession, raw: Any) -> None:
+    if not isinstance(raw, dict) or raw.get("error"):
+        return
+    rdap_type = raw.get("rdap_type", "domain")
+    target_val = raw.get("target", session.target)
+    session.target_type = "ip" if rdap_type == "ip" else "domain"
+    conf = _conf_from_dict(raw.get("confidence"), "api_verified")
+
+    if rdap_type == "ip":
+        session.add_entity(
+            Entity(
+                entity_type="ip",
+                value=target_val,
+                attributes={
+                    "network_name": raw.get("network_name"),
+                    "cidrs": raw.get("cidrs", []),
+                    "organization": raw.get("organization"),
+                    "country": raw.get("country"),
+                },
+                confidence=conf,
+                source="rdap",
+            )
+        )
+        session.add_finding(
+            Finding(
+                category="rdap_ip",
+                key=target_val,
+                value={"cidrs": raw.get("cidrs", []), "network": raw.get("network_name"), "org": raw.get("organization")},
+                severity="info",
+                confidence=conf,
+                source="rdap",
+            )
+        )
+        return
+
+    session.add_entity(
+        Entity(
+            entity_type="domain",
+            value=target_val,
+            attributes={
+                "registrar": raw.get("registrar"),
+                "created_date": raw.get("created_date"),
+                "expires_date": raw.get("expires_date"),
+                "domain_age_days": raw.get("domain_age_days"),
+                "dnssec_signed": raw.get("dnssec_signed"),
+                "nameservers": raw.get("nameservers", []),
+            },
+            confidence=conf,
+            source="rdap",
+        )
+    )
+    session.add_finding(
+        Finding(
+            category="rdap_registration",
+            key=target_val,
+            value={
+                "registrar": raw.get("registrar"),
+                "created_date": raw.get("created_date"),
+                "expires_date": raw.get("expires_date"),
+                "dnssec_signed": raw.get("dnssec_signed"),
+                "nameservers": raw.get("nameservers", []),
+            },
+            severity="info",
+            confidence=conf,
+            source="rdap",
+        )
+    )
+    for ns in raw.get("nameservers", []) or []:
+        session.add_entity(Entity(entity_type="domain", value=ns, attributes={"role": "nameserver"}, confidence=conf, source="rdap"))
+        session.add_edge(
+            Edge("domain", target_val, "domain", ns, "USES_NAMESERVER", conf, source="rdap")
+        )
+    if raw.get("abuse_email"):
+        session.add_entity(Entity(entity_type="email", value=raw["abuse_email"], attributes={"role": "abuse_contact"}, confidence=conf, source="rdap"))
+        session.add_edge(
+            Edge("domain", target_val, "email", raw["abuse_email"], "ABUSE_CONTACT", conf, source="rdap")
+        )
+    for sig in raw.get("risk_signals", []) or []:
+        session.add_finding(
+            Finding(
+                category="rdap_risk",
+                key=target_val,
+                value=sig,
+                severity="medium",
+                confidence=evaluate_confidence("api_verified", reason="RDAP kayıt tarihinden hesaplandı"),
+                source="rdap",
+            )
+        )
+
+
+def _normalize_generic(session: ScanSession, raw: Any) -> None:
+    conf = evaluate_confidence("passive_third_party")
+    session.add_entity(
+        Entity(entity_type=session.target_type, value=session.target, confidence=conf, source=session.module)
+    )
+    if isinstance(raw, dict):
+        for k, v in raw.items():
+            session.add_finding(
+                Finding(category=session.module, key=str(k), value=v, severity="info", confidence=conf, source=session.module)
+            )

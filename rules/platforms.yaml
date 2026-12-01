@@ -1,0 +1,228 @@
+# DIOSINT — Kullanıcı Adı Platform Kuralları (YAML)
+# Çekirdek koda dokunmadan yeni platformlar ekleyebilir veya mevcut
+# tespit kurallarını özelleştirebilirsiniz.
+
+version: "3.0"
+platforms:
+  # Geliştirici & Kodlama
+  GitHub:
+    url: "https://github.com/{username}"
+    cat: "Geliştirici"
+    api_url: "https://api.github.com/users/{username}"
+    not_found_phrases: ["Not Found", "Page not found"]
+    confidence_mode: "api_verified"
+  GitLab:
+    url: "https://gitlab.com/{username}"
+    cat: "Geliştirici"
+    not_found_phrases: ["The page could not be found", "Sign in"]
+    confidence_mode: "content_match"
+  HackerNews:
+    url: "https://news.ycombinator.com/user?id={username}"
+    cat: "Geliştirici"
+    not_found_phrases: ["No such user."]
+    confidence_mode: "content_match"
+  StackOverflow:
+    url: "https://stackoverflow.com/users/{username}"
+    cat: "Geliştirici"
+    not_found_phrases: ["Page not found"]
+    confidence_mode: "http_status_only"
+  Codeforces:
+    url: "https://codeforces.com/profile/{username}"
+    cat: "Geliştirici"
+    not_found_phrases: ["User not found"]
+    confidence_mode: "content_match"
+  LeetCode:
+    url: "https://leetcode.com/{username}"
+    cat: "Geliştirici"
+    not_found_phrases: ["Page Not Found"]
+    confidence_mode: "content_match"
+  Dev.to:
+    url: "https://dev.to/{username}"
+    cat: "Geliştirici"
+    not_found_phrases: ["This page does not exist"]
+    confidence_mode: "content_match"
+  DockerHub:
+    url: "https://hub.docker.com/u/{username}"
+    cat: "Geliştirici"
+    not_found_phrases: ["Page not found"]
+    confidence_mode: "http_status_only"
+  Kaggle:
+    url: "https://www.kaggle.com/{username}"
+    cat: "Geliştirici"
+    not_found_phrases: ["We can't find that page"]
+    confidence_mode: "content_match"
+  PyPI:
+    url: "https://pypi.org/user/{username}"
+    cat: "Geliştirici"
+    not_found_phrases: ["Page Not Found"]
+    confidence_mode: "content_match"
+  npm:
+    url: "https://www.npmjs.com/~{username}"
+    cat: "Geliştirici"
+    not_found_phrases: ["Not Found"]
+    confidence_mode: "content_match"
+
+  # Sosyal Ağlar & İçerik
+  Twitter/X:
+    url: "https://twitter.com/{username}"
+    cat: "Sosyal Medya"
+    not_found_phrases: ["This account doesn’t exist", "user not found"]
+    confidence_mode: "http_status_only"
+  Reddit:
+    url: "https://www.reddit.com/user/{username}"
+    cat: "Sosyal Medya"
+    not_found_phrases: ["Sorry, nobody on Reddit goes by that name", "page not found"]
+    confidence_mode: "content_match"
+  Instagram:
+    url: "https://www.instagram.com/{username}"
+    cat: "Sosyal Medya"
+    not_found_phrases: ["Sorry, this page isn't available", "bu sayfa mevcut değil"]
+    confidence_mode: "http_status_only"
+  TikTok:
+    url: "https://www.tiktok.com/@{username}"
+    cat: "Sosyal Medya"
+    not_found_phrases: ["Couldn't find this account"]
+    confidence_mode: "http_status_only"
+  YouTube:
+    url: "https://www.youtube.com/@{username}"
+    cat: "Sosyal Medya"
+    not_found_phrases: ["This page isn't available"]
+    confidence_mode: "content_match"
+  LinkedIn:
+    url: "https://www.linkedin.com/in/{username}"
+    cat: "Sosyal Medya"
+    not_found_phrases: ["Page not found"]
+    confidence_mode: "http_status_only"
+  Pinterest:
+    url: "https://www.pinterest.com/{username}"
+    cat: "Sosyal Medya"
+    not_found_phrases: ["User not found"]
+    confidence_mode: "http_status_only"
+  Tumblr:
+    url: "https://{username}.tumblr.com"
+    cat: "Sosyal Medya"
+    not_found_phrases: ["There's nothing here."]
+    confidence_mode: "content_match"
+  Flickr:
+    url: "https://www.flickr.com/people/{username}"
+    cat: "Sosyal Medya"
+    not_found_phrases: ["Page Not Found"]
+    confidence_mode: "content_match"
+  Threads:
+    url: "https://www.threads.net/@{username}"
+    cat: "Sosyal Medya"
+    not_found_phrases: ["Sorry, this page isn't available"]
+    confidence_mode: "http_status_only"
+  Bluesky:
+    url: "https://bsky.app/profile/{username}.bsky.social"
+    cat: "Sosyal Medya"
+    not_found_phrases: ["Profile not found"]
+    confidence_mode: "content_match"
+
+  # Yayıncılık & Blog
+  Medium:
+    url: "https://medium.com/@{username}"
+    cat: "Yayın & Blog"
+    not_found_phrases: ["404", "Out of nothing, something."]
+    confidence_mode: "content_match"
+  Substack:
+    url: "https://{username}.substack.com"
+    cat: "Yayın & Blog"
+    not_found_phrases: ["Page not found"]
+    confidence_mode: "content_match"
+  WordPress:
+    url: "https://{username}.wordpress.com"
+    cat: "Yayın & Blog"
+    not_found_phrases: ["doesn't exist"]
+    confidence_mode: "content_match"
+  Blogger:
+    url: "https://{username}.blogspot.com"
+    cat: "Yayın & Blog"
+    not_found_phrases: ["Blog not found"]
+    confidence_mode: "content_match"
+  Pastebin:
+    url: "https://pastebin.com/u/{username}"
+    cat: "Yayın & Blog"
+    not_found_phrases: ["Not Found (#404)"]
+    confidence_mode: "content_match"
+
+  # Tasarım & Yaratıcılık
+  Behance:
+    url: "https://www.behance.net/{username}"
+    cat: "Tasarım"
+    not_found_phrases: ["Oops! We can’t find that page."]
+    confidence_mode: "content_match"
+  Dribbble:
+    url: "https://dribbble.com/{username}"
+    cat: "Tasarım"
+    not_found_phrases: ["Whoops, that page is gone."]
+    confidence_mode: "content_match"
+  ArtStation:
+    url: "https://www.artstation.com/{username}"
+    cat: "Tasarım"
+    not_found_phrases: ["Page not found"]
+    confidence_mode: "http_status_only"
+  SoundCloud:
+    url: "https://soundcloud.com/{username}"
+    cat: "Tasarım"
+    not_found_phrases: ["We can't find that user."]
+    confidence_mode: "content_match"
+  Bandcamp:
+    url: "https://bandcamp.com/{username}"
+    cat: "Tasarım"
+    not_found_phrases: ["Sorry, that something isn't here."]
+    confidence_mode: "content_match"
+
+  # Oyun & Topluluk
+  Steam:
+    url: "https://steamcommunity.com/id/{username}"
+    cat: "Oyun & Topluluk"
+    not_found_phrases: ["The specified profile could not be found"]
+    confidence_mode: "content_match"
+  Twitch:
+    url: "https://www.twitch.tv/{username}"
+    cat: "Oyun & Topluluk"
+    not_found_phrases: ["Sorry. Unless you've got a time machine"]
+    confidence_mode: "http_status_only"
+  Chess.com:
+    url: "https://www.chess.com/member/{username}"
+    cat: "Oyun & Topluluk"
+    not_found_phrases: ["Page not found"]
+    confidence_mode: "content_match"
+  Lichess:
+    url: "https://lichess.org/@/{username}"
+    cat: "Oyun & Topluluk"
+    not_found_phrases: ["Page not found"]
+    confidence_mode: "content_match"
+  Roblox:
+    url: "https://www.roblox.com/user.aspx?username={username}"
+    cat: "Oyun & Topluluk"
+    not_found_phrases: ["Page cannot be found"]
+    confidence_mode: "http_status_only"
+
+  # Güvenlik & Kimlik
+  Keybase:
+    url: "https://keybase.io/{username}"
+    cat: "Güvenlik & Kimlik"
+    not_found_phrases: ["Not Found"]
+    confidence_mode: "content_match"
+  Bugcrowd:
+    url: "https://bugcrowd.com/{username}"
+    cat: "Güvenlik & Kimlik"
+    not_found_phrases: ["Page Not Found"]
+    confidence_mode: "content_match"
+  HackerOne:
+    url: "https://hackerone.com/{username}"
+    cat: "Güvenlik & Kimlik"
+    not_found_phrases: ["Page not found"]
+    confidence_mode: "content_match"
+  TryHackMe:
+    url: "https://tryhackme.com/p/{username}"
+    cat: "Güvenlik & Kimlik"
+    not_found_phrases: ["User not found"]
+    confidence_mode: "content_match"
+  HackTheBox:
+    url: "https://app.hackthebox.com/users/{username}"
+    cat: "Güvenlik & Kimlik"
+    not_found_phrases: ["User not found"]
+    confidence_mode: "http_status_only"
