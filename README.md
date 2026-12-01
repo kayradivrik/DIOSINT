@@ -20,7 +20,8 @@ Asynchronous passive OSINT reconnaissance and correlation framework written in P
 - **Confidence Scoring & Chained Pivoting (`--pivot`):** Labels findings and edges as `HIGH`, `MEDIUM`, or `LOW` with numeric scores. `--pivot` automatically feeds extracted emails, IPs, domains, and GPS coordinates into relevant modules with depth and loop limits.
 - **Caching & Request Resilience:** Local SQLite TTL cache (default 24h, configurable via `--cache-ttl` / `--no-cache`), per-domain rate limits, `asyncio.Semaphore` concurrency, exponential backoff with jitter, User-Agent rotation, and Tor/proxy support.
 - **Exports & Reporting:** Generates filterable, print-ready HTML reports, JSON, CSV, interactive `pyvis` HTML graphs, **STIX 2.1**, **MISP JSON**, and **GraphML** (Gephi/Neo4j).
-- **Local Web UI (`diosint web`):** FastAPI dashboard on `127.0.0.1:8080` for browsing scan history, inspecting the correlation graph, diffing scans, and downloading exports.
+- **Local Web UI (`diosint web`):** FastAPI dashboard on `127.0.0.1:8080` for browsing scan history, inspecting the pan/zoom correlation graph, diffing scans, launching scans, and downloading exports.
+- **Authorized Active Recon (`diosint active`):** Opt-in live HTTP/HTTPS probing, rate-limited common TCP port/banner checks, deep TLS/SAN inspection, and wildcard DNS detection. Disabled by default and gated behind explicit legal authorization confirmation (`--authorized` or UI/console confirmation); contains no exploits or brute-forcing.
 
 ---
 
@@ -113,6 +114,9 @@ diosint phone -t +905321234567
 
 # Scan a list of targets from a file into a single correlated session
 diosint batch --targets-file targets.txt --module auto --export graphml
+
+# Authorized active recon (live HTTP probe, common TCP ports/banners, TLS SAN, wildcard DNS)
+diosint active -t example.com --authorized --diff
 
 # Raw JSON output for piping into jq or scripts
 diosint --raw-json phone -t +905321234567

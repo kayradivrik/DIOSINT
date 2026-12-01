@@ -292,3 +292,55 @@ def test_doctor_and_raw_json_cli(tmp_path: Path, monkeypatch) -> None:
     assert res_doc.exit_code == 0
     doc_json = json.loads(res_doc.output)
     assert doc_json["overall_ok"] is True
+
+
+# ── 7. Active Recon Yetki Kilidi & Mock Probing Testleri ────────────────────
+
+@pytest.mark.asyncio
+async def test_active_recon_requires_authorization_and_normalizes(tmp_path: Path) -> None:
+    from modules.active_recon import AuthorizationRequiredError, probe_http_host, run_active_recon
+
+    # authorized=False iken KESİNLİKLE PermissionError fırlatmalı
+    with pytest.raises(AuthorizationRequiredError):
+        await run_active_recon("example.com", authorized=False, display=False)
+
+    # Mock HTTP probing + normalizer testi
+    def handler(req: httpx.Request) -> httpx.Response:
+        if str(req.url).endswith("/favicon.ico"):
+            return httpx.Response(200, text="FAKEICO")
+        return httpx.Response(
+            200,
+            headers={"Server": "nginx/1.25", "X-Powered-By": "FastAPI"},
+            text="<html><head><title>Authorized Test App</title></head><body>OK</body></html>",
+        )
+
+    client = ResilientHTTPClient(
+        cache=ResponseCache(db_path=tmp_path / "act.db", enabled=False),
+        use_cache=False,
+        transport=httpx.MockTransport(handler),
+    )
+    probe = await probe_http_host("https://auth-test.example", client=client)
+    assert probe["alive"] is True
+    assert probe["status_code"] == 200
+    assert probe["title"] == "Authorized Test App"
+    assert probe["server"] == "nginx/1.25"
+    assert probe["favicon_md5"] is not None
+
+    # Normalizer: open_ports + live_http + TLS SAN varlık ve kenarlarını çıkarmalı
+    sample_active = {
+        "mode": "active_authorized",
+        "target": "auth-test.example",
+        "host": "auth-test.example",
+        "is_ip": False,
+        "resolved_ips": ["203.0.113.55"],
+        "wildcard_dns": {"wildcard_detected": False, "wildcard_ips": []},
+        "http_probes": [probe],
+        "alive_http_count": 1,
+        "open_ports": [{"port": 443, "service": "HTTPS", "state": "open", "banner": ""}],
+        "open_ports_count": 1,
+        "tls": {"valid": True, "tls_version": "TLSv1.3", "cipher": "TLS_AES_256_GCM_SHA384", "issuer": "Let's Encrypt", "not_after": "2027", "sans": ["api.auth-test.example"], "sans_count": 1},
+    }
+    session = build_scan_session("active_recon", "auth-test.example", sample_active)
+    edge_types = {e.edge_type for e in session.edges}
+    assert {"RESOLVES_TO", "EXPOSES_PORT", "HOSTS_LIVE_HTTP", "TLS_SAN"} <= edge_types
+

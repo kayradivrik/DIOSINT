@@ -27,6 +27,7 @@ from utils.validators import sanitize_domain
 
 DOH_URL = "https://dns.google/resolve"
 DNS_RECORD_TYPES = ("A", "AAAA", "CNAME", "MX", "TXT", "NS")
+DNS_TYPE_NUMS = {"A": 1, "NS": 2, "CNAME": 5, "PTR": 12, "MX": 15, "TXT": 16, "AAAA": 28}
 VALID_HOST_RE = re.compile(r"^[a-z0-9](?:[a-z0-9\-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9\-]{0,61}[a-z0-9])?)+$")
 
 
@@ -181,7 +182,10 @@ async def query_doh_record(
         rcode = int(payload.get("Status", -1))
         answers = payload.get("Answer", []) or []
         records: list[str] = []
+        expected_type = DNS_TYPE_NUMS.get(record_type.upper())
         for ans in answers:
+            if expected_type is not None and ans.get("type") is not None and int(ans["type"]) != expected_type:
+                continue
             data = str(ans.get("data", "")).strip()
             if data:
                 if record_type in ("CNAME", "NS", "PTR"):

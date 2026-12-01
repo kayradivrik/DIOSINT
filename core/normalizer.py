@@ -64,6 +64,8 @@ def build_scan_session(
         _normalize_virustotal(session, raw_result)
     elif mod in ("rdap", "whois"):
         _normalize_rdap(session, raw_result)
+    elif mod in ("active", "active_recon"):
+        _normalize_active_recon(session, raw_result)
     else:
         _normalize_generic(session, raw_result)
 
@@ -924,6 +926,110 @@ def _normalize_rdap(session: ScanSession, raw: Any) -> None:
                 source="rdap",
             )
         )
+
+
+def _normalize_active_recon(session: ScanSession, raw: Any) -> None:
+    if not isinstance(raw, dict):
+        return
+    host = raw.get("host") or session.target
+    is_ip = bool(raw.get("is_ip"))
+    root_type = "ip" if is_ip else "domain"
+    session.target_type = root_type
+    conf = _conf_from_dict(raw.get("confidence"), "api_verified")
+
+    session.add_entity(
+        Entity(
+            entity_type=root_type,
+            value=host,
+            attributes={
+                "mode": "active_authorized",
+                "resolved_ips": raw.get("resolved_ips", []),
+                "wildcard_dns": (raw.get("wildcard_dns") or {}).get("wildcard_detected", False),
+                "open_ports_count": raw.get("open_ports_count", 0),
+                "alive_http_count": raw.get("alive_http_count", 0),
+            },
+            confidence=conf,
+            source="active_recon",
+        )
+    )
+
+    for ip_val in raw.get("resolved_ips", []) or []:
+        if is_valid_ip(ip_val) and ip_val != host:
+            ip_conf = evaluate_confidence("dns_direct", reason="Aktif canlı DNS çözümlemesi")
+            session.add_entity(Entity("ip", ip_val, confidence=ip_conf, source="active_dns"))
+            session.add_edge(Edge(root_type, host, "ip", ip_val, "RESOLVES_TO", ip_conf, source="active_dns"))
+
+    for port_item in raw.get("open_ports", []) or []:
+        pnum = port_item.get("port")
+        svc = port_item.get("service", "unknown")
+        p_conf = _conf_from_dict(port_item.get("confidence"), "api_verified")
+        svc_val = f"{host}:{pnum}/{svc}"
+        session.add_entity(
+            Entity(
+                entity_type="service",
+                value=svc_val,
+                attributes={"port": pnum, "service": svc, "banner": port_item.get("banner", "")},
+                confidence=p_conf,
+                source="active_port_scan",
+            )
+        )
+        session.add_edge(Edge(root_type, host, "service", svc_val, "EXPOSES_PORT", p_conf, source="active_port_scan"))
+        session.add_finding(
+            Finding(
+                category="open_port",
+                key=f"{host}:{pnum}",
+                value={"service": svc, "banner": port_item.get("banner", "")},
+                severity="medium" if pnum in (21, 22, 3306, 5432, 6379) else "info",
+                confidence=p_conf,
+                source="active_port_scan",
+            )
+        )
+
+    for probe in raw.get("http_probes", []) or []:
+        if probe.get("alive"):
+            p_conf = _conf_from_dict(probe.get("confidence"), "api_verified")
+            url_val = probe.get("final_url") or probe.get("url") or probe.get("host")
+            session.add_entity(
+                Entity(
+                    entity_type="url",
+                    value=url_val,
+                    attributes={
+                        "status_code": probe.get("status_code"),
+                        "title": probe.get("title"),
+                        "server": probe.get("server"),
+                        "latency_ms": probe.get("latency_ms"),
+                        "favicon_md5": probe.get("favicon_md5"),
+                    },
+                    confidence=p_conf,
+                    source="active_http_probe",
+                )
+            )
+            session.add_edge(Edge(root_type, host, "url", url_val, "HOSTS_LIVE_HTTP", p_conf, source="active_http_probe"))
+
+    tls = raw.get("tls") or {}
+    if tls.get("valid"):
+        tls_conf = evaluate_confidence("ssl_peer_cert")
+        session.add_finding(
+            Finding(
+                category="tls_certificate",
+                key=host,
+                value={
+                    "tls_version": tls.get("tls_version"),
+                    "cipher": tls.get("cipher"),
+                    "issuer": tls.get("issuer"),
+                    "not_after": tls.get("not_after"),
+                    "sans_count": tls.get("sans_count", 0),
+                },
+                severity="info",
+                confidence=tls_conf,
+                source="active_tls",
+            )
+        )
+        for san in (tls.get("sans") or [])[:15]:
+            clean_san = str(san).lstrip("*.")
+            if clean_san and clean_san.lower() != host.lower():
+                session.add_entity(Entity("subdomain", clean_san, attributes={"via": "tls_san"}, confidence=tls_conf, source="active_tls"))
+                session.add_edge(Edge(root_type, host, "subdomain", clean_san, "TLS_SAN", tls_conf, source="active_tls"))
 
 
 def _normalize_generic(session: ScanSession, raw: Any) -> None:

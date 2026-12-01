@@ -3,283 +3,869 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>DIOSINT Studio v__DIOSINT_VERSION__ — OSINT Correlation Dashboard</title>
+<title>DIOSINT Studio — OSINT Workbench</title>
 <style>
   :root {
-    --bg: #07070c;
-    --surface: #0f1018;
-    --surface-2: #161824;
-    --border: #26293d;
-    --primary: #d946ef;
-    --purple: #9333ea;
-    --cyan: #38bdf8;
-    --green: #10b981;
-    --yellow: #f59e0b;
+    --bg: #090a0d;
+    --panel: #101217;
+    --panel-2: #151820;
+    --hover: #1a1e28;
+    --border: #20242e;
+    --border-strong: #2e3444;
+    --text: #eceff4;
+    --text-2: #9aa3b5;
+    --text-3: #636c7e;
+    --white: #f5f7fa;
+    --blue: #3b82f6;
+    --green: #22c55e;
+    --amber: #eab308;
     --red: #ef4444;
-    --text: #f8fafc;
-    --muted: #94a3b8;
+    --mono: ui-monospace, "JetBrains Mono", "Cascadia Code", SFMono-Regular, Menlo, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
   }
+
   * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
   body {
-    background: radial-gradient(circle at 85% 5%, rgba(217,70,239,0.12), transparent 32%),
-                radial-gradient(circle at 10% 10%, rgba(56,189,248,0.10), transparent 30%),
-                var(--bg);
+    background: var(--bg);
     color: var(--text);
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
-    min-height: 100vh;
+    font-family: var(--sans);
+    font-size: 13px;
+    line-height: 1.5;
     display: flex;
     flex-direction: column;
+    -webkit-font-smoothing: antialiased;
   }
-  header {
-    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px;
-    padding: 14px 24px; background: rgba(15,16,24,0.92); border-bottom: 1px solid var(--border);
-    backdrop-filter: blur(10px); position: sticky; top: 0; z-index: 20;
+
+  /* ── Top Workbench Bar ─────────────────────────────────────────── */
+  .topbar {
+    height: 48px;
+    padding: 0 18px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-shrink: 0;
   }
-  .brand { display: flex; align-items: center; gap: 12px; }
-  .logo {
-    width: 36px; height: 36px; border-radius: 10px;
-    background: linear-gradient(135deg, var(--primary), var(--cyan));
-    display: flex; align-items: center; justify-content: center;
-    font-weight: 800; font-size: 15px; color: #fff;
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
   }
-  .brand h1 { font-size: 17px; font-weight: 800; letter-spacing: -0.02em; }
-  .brand span {
-    font-size: 11px; padding: 2px 8px; border-radius: 999px;
-    background: rgba(217,70,239,0.18); border: 1px solid var(--primary); color: var(--primary);
-    margin-left: 8px; vertical-align: middle;
+  .brand-mark {
+    width: 24px;
+    height: 24px;
+    border-radius: 5px;
+    background: var(--white);
+    color: var(--bg);
+    font-family: var(--mono);
+    font-weight: 800;
+    font-size: 11px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    letter-spacing: -0.04em;
   }
-  .stats-strip { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 12px; }
-  .stat-pill {
-    padding: 5px 11px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border);
-    color: var(--muted);
+  .brand-name {
+    font-weight: 600;
+    font-size: 13.5px;
+    letter-spacing: -0.01em;
+    color: var(--text);
   }
-  .stat-pill strong { color: var(--cyan); }
-  .scan-bar {
-    display: flex; gap: 10px; flex-wrap: wrap; align-items: center;
-    padding: 14px 24px; background: var(--surface); border-bottom: 1px solid var(--border);
+  .brand-ver {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-3);
+    padding: 1px 6px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    background: var(--bg);
   }
-  select, input[type="text"], input[type="search"] {
-    background: var(--surface-2); border: 1px solid var(--border); color: var(--text);
-    padding: 8px 12px; border-radius: 9px; font-size: 13px; outline: none;
+  .sys-strip {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    font-size: 12px;
+    color: var(--text-2);
   }
-  select:focus, input:focus { border-color: var(--primary); }
+  .sys-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .sys-sep {
+    width: 1px;
+    height: 14px;
+    background: var(--border);
+  }
+  .dot-live {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--green);
+  }
+  .mono { font-family: var(--mono); }
+
+  /* ── Command Strip ─────────────────────────────────────────────── */
+  .cmdbar {
+    padding: 10px 18px;
+    background: var(--bg);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    flex-shrink: 0;
+  }
+  .field {
+    height: 34px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text);
+    padding: 0 10px;
+    font-size: 12.5px;
+    font-family: var(--sans);
+    outline: none;
+    transition: border-color .12s;
+  }
+  .field:hover { border-color: var(--border-strong); }
+  .field:focus { border-color: var(--text-2); }
+  select.field { cursor: pointer; padding-right: 26px; }
+  input.field.target-input {
+    flex: 1;
+    min-width: 260px;
+    font-family: var(--mono);
+    font-size: 12.5px;
+  }
+
+  .toggle-chip {
+    height: 34px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--panel);
+    color: var(--text-2);
+    font-size: 12px;
+    font-family: var(--mono);
+    cursor: pointer;
+    user-select: none;
+  }
+  .toggle-chip:hover { border-color: var(--border-strong); color: var(--text); }
+  .toggle-chip input { accent-color: var(--white); cursor: pointer; }
+
   .btn {
-    padding: 8px 15px; border-radius: 9px; font-size: 13px; font-weight: 600; cursor: pointer;
-    border: 1px solid var(--border); background: var(--surface-2); color: var(--text); transition: .15s;
+    height: 34px;
+    padding: 0 13px;
+    border-radius: 6px;
+    font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+    border: 1px solid var(--border);
+    background: var(--panel);
+    color: var(--text);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    text-decoration: none;
+    transition: background .12s, border-color .12s, opacity .12s;
   }
-  .btn:hover { border-color: var(--cyan); color: var(--cyan); }
+  .btn:hover { background: var(--hover); border-color: var(--border-strong); }
+  .btn-sm { height: 28px; padding: 0 10px; font-size: 12px; }
   .btn-primary {
-    background: linear-gradient(135deg, var(--primary), var(--purple)); border: none; color: #fff;
+    background: var(--white);
+    color: var(--bg);
+    border-color: var(--white);
+    font-weight: 600;
   }
-  .btn-primary:hover { opacity: 0.92; color: #fff; }
-  .layout { display: grid; grid-template-columns: 310px 1fr; flex: 1; min-height: 0; }
-  @media (max-width: 960px) { .layout { grid-template-columns: 1fr; } }
-  aside {
-    border-right: 1px solid var(--border); background: rgba(15,16,24,0.7);
-    padding: 16px; display: flex; flex-direction: column; gap: 10px; max-height: calc(100vh - 130px); overflow-y: auto;
+  .btn-primary:hover { background: #dfe3eb; border-color: #dfe3eb; color: var(--bg); }
+  .btn-danger {
+    background: #dc2626;
+    color: #fff;
+    border-color: #dc2626;
+    font-weight: 600;
   }
-  .scan-item {
-    padding: 11px 12px; border-radius: 11px; border: 1px solid var(--border);
-    background: var(--surface-2); cursor: pointer; transition: .15s;
+  .btn-danger:hover { background: #b91c1c; border-color: #b91c1c; }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  .status-inline {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--text-2);
+    margin-left: 4px;
   }
-  .scan-item:hover, .scan-item.active { border-color: var(--primary); background: rgba(217,70,239,0.08); }
-  .scan-item .top { display: flex; justify-content: space-between; gap: 6px; align-items: center; }
-  .scan-item .target { font-weight: 700; font-size: 13px; word-break: break-all; }
-  .scan-item .meta { font-size: 11px; color: var(--muted); margin-top: 4px; display: flex; justify-content: space-between; }
-  .mod-badge {
-    font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 6px; text-transform: uppercase;
-    background: rgba(56,189,248,0.16); color: var(--cyan); white-space: nowrap;
+
+  /* ── Mandatory Active Scan Warning Callout ─────────────────────── */
+  .active-warning {
+    padding: 10px 18px;
+    background: #170e10;
+    border-bottom: 1px solid #3f1d23;
+    border-left: 3px solid var(--red);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    font-size: 12px;
   }
-  main { padding: 20px 24px; overflow-y: auto; max-height: calc(100vh - 130px); }
-  .tabs { display: flex; gap: 8px; border-bottom: 1px solid var(--border); padding-bottom: 12px; margin-bottom: 18px; flex-wrap: wrap; }
+  .active-warning-text strong { color: #fca5a5; }
+  .active-warning-text { color: #d6b4b9; }
+  .auth-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: #fecaca;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 5px 10px;
+    border: 1px solid #57232b;
+    border-radius: 5px;
+    background: rgba(239, 68, 68, 0.08);
+  }
+  .auth-check input { accent-color: var(--red); width: 14px; height: 14px; cursor: pointer; }
+
+  /* ── Main Workbench Grid ───────────────────────────────────────── */
+  .workspace {
+    display: grid;
+    grid-template-columns: 292px 1fr;
+    flex: 1;
+    min-height: 0;
+  }
+  @media (max-width: 920px) { .workspace { grid-template-columns: 1fr; } }
+
+  /* ── Sidebar ───────────────────────────────────────────────────── */
+  .sidebar {
+    background: var(--panel);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .sidebar-head {
+    padding: 12px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .filter-row {
+    display: flex;
+    gap: 4px;
+  }
+  .filter-btn {
+    flex: 1;
+    height: 24px;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    color: var(--text-3);
+    font-size: 11px;
+    font-weight: 500;
+    cursor: pointer;
+  }
+  .filter-btn:hover { color: var(--text-2); background: var(--panel-2); }
+  .filter-btn.active {
+    background: var(--panel-2);
+    border-color: var(--border-strong);
+    color: var(--text);
+  }
+  .history-list {
+    overflow-y: auto;
+    flex: 1;
+    padding: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .scan-row {
+    padding: 9px 10px;
+    border-radius: 6px;
+    border: 1px solid transparent;
+    cursor: pointer;
+    position: relative;
+    transition: background .1s;
+  }
+  .scan-row:hover { background: var(--panel-2); }
+  .scan-row.active {
+    background: var(--panel-2);
+    border-color: var(--border-strong);
+    box-shadow: inset 2px 0 0 var(--white);
+  }
+  .scan-row-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .scan-target {
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .scan-mod {
+    font-family: var(--mono);
+    font-size: 10px;
+    padding: 1px 5px;
+    border-radius: 4px;
+    border: 1px solid var(--border-strong);
+    color: var(--text-2);
+    background: var(--bg);
+    flex-shrink: 0;
+  }
+  .scan-mod.is-active {
+    border-color: #5c2229;
+    color: #fca5a5;
+    background: #1b0f11;
+  }
+  .scan-row-meta {
+    margin-top: 4px;
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    color: var(--text-3);
+    font-family: var(--mono);
+  }
+
+  /* ── Content Pane ──────────────────────────────────────────────── */
+  .content {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .tabbar {
+    height: 42px;
+    padding: 0 20px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-shrink: 0;
+  }
+  .tabs { display: flex; gap: 4px; height: 100%; }
   .tab {
-    padding: 7px 14px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer;
-    color: var(--muted); background: transparent; border: 1px solid transparent;
+    height: 100%;
+    padding: 0 12px;
+    background: transparent;
+    border: none;
+    border-bottom: 2px solid transparent;
+    color: var(--text-2);
+    font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: color .12s;
   }
-  .tab.active { color: #fff; background: rgba(217,70,239,0.16); border-color: var(--primary); }
-  .kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 18px; }
-  .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
-  .kpi .lbl { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
-  .kpi .val { font-size: 20px; font-weight: 800; color: var(--cyan); margin-top: 4px; word-break: break-all; }
-  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px; margin-bottom: 18px; }
-  .card h3 { font-size: 14px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; }
+  .tab:hover { color: var(--text); }
+  .tab.active {
+    color: var(--white);
+    border-bottom-color: var(--white);
+  }
+  .export-strip { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+
+  .scroll-area {
+    flex: 1;
+    overflow-y: auto;
+    padding: 18px 20px 28px;
+  }
+
+  /* ── Metrics Strip ─────────────────────────────────────────────── */
+  .metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--panel);
+    margin-bottom: 16px;
+    overflow: hidden;
+  }
+  @media (max-width: 1100px) { .metrics-grid { grid-template-columns: repeat(2, 1fr); } }
+  .metric-cell {
+    padding: 12px 14px;
+    border-right: 1px solid var(--border);
+  }
+  .metric-cell:last-child { border-right: none; }
+  .metric-lbl {
+    font-size: 11px;
+    color: var(--text-3);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    font-weight: 500;
+  }
+  .metric-val {
+    margin-top: 4px;
+    font-size: 17px;
+    font-weight: 600;
+    font-family: var(--mono);
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* ── Confidence Bar ────────────────────────────────────────────── */
+  .conf-strip {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 10px 14px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--panel);
+    margin-bottom: 16px;
+    font-size: 11.5px;
+    color: var(--text-2);
+  }
+  .conf-track {
+    flex: 1;
+    height: 6px;
+    background: var(--panel-2);
+    border-radius: 99px;
+    overflow: hidden;
+    display: flex;
+  }
+
+  /* ── Data Panels & Tables ──────────────────────────────────────── */
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    margin-bottom: 16px;
+    overflow: hidden;
+  }
+  .panel-head {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .panel-title {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--text);
+  }
+  .panel-count {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-3);
+    margin-left: 6px;
+  }
+  .table-wrap { overflow-x: auto; }
   table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
-  th { text-align: left; padding: 9px 10px; color: var(--muted); font-size: 11px; text-transform: uppercase; border-bottom: 1px solid var(--border); }
-  td { padding: 8px 10px; border-bottom: 1px solid rgba(38,41,61,0.55); vertical-align: top; word-break: break-word; }
-  .mono { font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
-  .pill { display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 700; }
-  .HIGH { background: rgba(16,185,129,0.18); color: #34d399; }
-  .MEDIUM { background: rgba(245,158,11,0.18); color: #fbbf24; }
-  .LOW { background: rgba(239,68,68,0.18); color: #f87171; }
-  .graph-wrap { display: grid; grid-template-columns: 1fr 290px; gap: 14px; }
-  @media (max-width: 1100px) { .graph-wrap { grid-template-columns: 1fr; } }
-  #graphCanvas {
-    width: 100%; height: 480px; background: #05060b; border: 1px solid var(--border);
-    border-radius: 12px; cursor: grab; display: block;
+  th {
+    text-align: left;
+    padding: 8px 14px;
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--text-3);
+    background: var(--panel-2);
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  td {
+    padding: 8px 14px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+    word-break: break-word;
+  }
+  tr:last-child td { border-bottom: none; }
+  tbody tr:hover td { background: rgba(255, 255, 255, 0.015); }
+
+  .tag {
+    display: inline-block;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    padding: 1px 6px;
+    border-radius: 4px;
+    border: 1px solid var(--border-strong);
+    background: var(--panel-2);
+    color: var(--text-2);
+    white-space: nowrap;
+  }
+  .badge-high { color: #86efac; border-color: #1c4a2e; background: #0e2418; }
+  .badge-med { color: #fde047; border-color: #4d3e11; background: #231c09; }
+  .badge-low { color: #fca5a5; border-color: #552127; background: #251013; }
+  .badge-info { color: var(--text-2); border-color: var(--border-strong); background: var(--panel-2); }
+
+  /* ── Interactive Correlation Graph ─────────────────────────────── */
+  .graph-shell {
+    display: grid;
+    grid-template-columns: 1fr 300px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+    background: var(--panel);
+    height: 540px;
+  }
+  @media (max-width: 1100px) { .graph-shell { grid-template-columns: 1fr; height: auto; } }
+  .canvas-box {
+    position: relative;
+    background-color: #0b0d11;
+    background-image: radial-gradient(#1f2430 1px, transparent 1px);
+    background-size: 20px 20px;
+    min-height: 460px;
+  }
+  #graphCanvas { width: 100%; height: 100%; display: block; cursor: grab; }
+  #graphCanvas:active { cursor: grabbing; }
+  .graph-controls {
+    position: absolute;
+    bottom: 12px;
+    left: 12px;
+    display: flex;
+    gap: 4px;
   }
   .inspector {
-    background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px;
-    padding: 14px; font-size: 12.5px; max-height: 480px; overflow-y: auto;
+    border-left: 1px solid var(--border);
+    background: var(--panel);
+    padding: 14px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
   }
-  .export-bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+  .inspector pre {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 10px;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--text-2);
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+
+  /* ── Git-Style Diff Rows ───────────────────────────────────────── */
+  .diff-row-add td { background: rgba(34, 197, 94, 0.06); }
+  .diff-row-del td { background: rgba(239, 68, 68, 0.07); }
+  .diff-row-chg td { background: rgba(234, 179, 8, 0.06); }
+
+  .raw-pre {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 14px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text-2);
+    overflow: auto;
+    max-height: 560px;
+  }
+  .empty-state {
+    padding: 48px 20px;
+    text-align: center;
+    color: var(--text-3);
+    font-size: 13px;
+  }
   .hidden { display: none !important; }
-  .status-toast { font-size: 12.5px; color: var(--cyan); }
 </style>
 </head>
 <body>
-<header>
+
+<header class="topbar">
   <div class="brand">
-    <div class="logo">DI</div>
-    <div><h1>DIOSINT Studio <span>v__DIOSINT_VERSION__</span></h1></div>
+    <div class="brand-mark">DI</div>
+    <span class="brand-name">DIOSINT Studio</span>
+    <span class="brand-ver">v__DIOSINT_VERSION__</span>
   </div>
-  <div class="stats-strip" id="healthStrip">
-    <div class="stat-pill">Kayıtlı Tarama: <strong id="stScans">0</strong></div>
-    <div class="stat-pill">Önbellek: <strong id="stCache">0</strong></div>
-    <div class="stat-pill">YAML İmza: <strong id="stRules">0</strong></div>
-    <button class="btn" onclick="clearCache()">Önbelleği Temizle</button>
+  <div class="sys-strip">
+    <span class="sys-item"><span class="dot-live"></span>Ready</span>
+    <span class="sys-sep"></span>
+    <span class="sys-item">Scans: <strong class="mono" id="stScans">0</strong></span>
+    <span class="sys-sep"></span>
+    <span class="sys-item">Cache: <strong class="mono" id="stCache">0</strong></span>
+    <span class="sys-sep"></span>
+    <span class="sys-item">Rules: <strong class="mono" id="stRules">0</strong></span>
+    <button class="btn btn-sm" onclick="clearCache()">Clear Cache</button>
   </div>
 </header>
 
-<div class="scan-bar">
-  <select id="scanModule">
-    <option value="full_recon">Full Target Recon (Otomatik)</option>
-    <option value="subdomains">Subdomains + DNS + Takeover</option>
-    <option value="rdap">RDAP / WHOIS</option>
-    <option value="web_recon">Web Recon &amp; .map</option>
-    <option value="ip">IP / ASN / RDAP</option>
-    <option value="username">Username (40+)</option>
-    <option value="email">Email OSINT</option>
-    <option value="phone">Phone Lookup</option>
-    <option value="geoint">GEOINT (lat,lon)</option>
-    <option value="darkweb">Dark Web (.onion)</option>
+<div class="cmdbar">
+  <select id="scanModule" class="field" onchange="onModuleChange()">
+    <optgroup label="Passive OSINT">
+      <option value="full_recon">Full Target Recon (Auto)</option>
+      <option value="subdomains">Subdomains + DNS + Takeover</option>
+      <option value="rdap">RDAP / WHOIS</option>
+      <option value="web_recon">Web Recon &amp; .map</option>
+      <option value="ip">IP / ASN / RDAP</option>
+      <option value="username">Username (40+)</option>
+      <option value="email">Email OSINT</option>
+      <option value="phone">Phone (E.164)</option>
+      <option value="geoint">GEOINT (lat,lon)</option>
+      <option value="darkweb">Dark Web (.onion)</option>
+    </optgroup>
+    <optgroup label="Authorized Active Recon">
+      <option value="active_recon">Active Recon [Yetkili — HTTP/TCP/TLS]</option>
+    </optgroup>
   </select>
-  <input type="text" id="scanTarget" placeholder="Hedef girin (örn: example.com, 1.1.1.1, +90555...)" style="min-width:290px;flex:1" />
-  <label style="font-size:12.5px;display:flex;align-items:center;gap:6px;color:var(--muted)">
-    <input type="checkbox" id="scanPivot" /> --pivot
-  </label>
-  <label style="font-size:12.5px;display:flex;align-items:center;gap:6px;color:var(--muted)">
-    <input type="checkbox" id="scanNoCache" /> --no-cache
-  </label>
-  <button class="btn btn-primary" id="runScanBtn" onclick="launchScan()">Taramayı Başlat</button>
-  <span class="status-toast" id="scanStatus"></span>
+
+  <input type="text" id="scanTarget" class="field target-input" placeholder="Hedef girin: example.com, 1.1.1.1, user@domain.com, +90532..." />
+
+  <label class="toggle-chip" id="pivotToggleWrap"><input type="checkbox" id="scanPivot" />--pivot</label>
+  <label class="toggle-chip"><input type="checkbox" id="scanNoCache" />--no-cache</label>
+
+  <button class="btn btn-primary" id="runScanBtn" onclick="launchScan()">Run Scan</button>
+  <span class="status-inline" id="scanStatus"></span>
 </div>
 
-<div class="layout">
-  <aside>
-    <input type="search" id="historySearch" placeholder="Tarama geçmişinde ara..." oninput="renderHistory()" />
-    <div id="historyList" style="display:flex;flex-direction:column;gap:8px"></div>
+<div class="active-warning hidden" id="activeWarningBar">
+  <div class="active-warning-text">
+    <strong>YETKİLİ AKTİF TARAMA UYARISI:</strong> Bu mod hedef sunucuya doğrudan HTTP/HTTPS, TLS ve temel TCP bağlantı istekleri gönderir; istekler hedef sunucu / WAF / IDS loglarında görünür. Yalnızca kendi sistemlerinizde veya yazılı izniniz olan hedeflerde kullanın.
+  </div>
+  <label class="auth-check">
+    <input type="checkbox" id="activeAuthCheck" onchange="updateRunButtonState()" />
+    Bu hedef için yetkili tarama iznim olduğunu onaylıyorum
+  </label>
+</div>
+
+<div class="workspace">
+  <aside class="sidebar">
+    <div class="sidebar-head">
+      <input type="search" id="historySearch" class="field" placeholder="Geçmişte ara (/)..." oninput="renderHistory()" />
+      <div class="filter-row">
+        <button class="filter-btn active" onclick="setSidebarFilter('all', this)">Tümü</button>
+        <button class="filter-btn" onclick="setSidebarFilter('passive', this)">Pasif</button>
+        <button class="filter-btn" onclick="setSidebarFilter('active', this)">Aktif</button>
+        <button class="filter-btn" onclick="setSidebarFilter('pivot', this)">Pivot</button>
+      </div>
+    </div>
+    <div class="history-list" id="historyList"></div>
   </aside>
 
-  <main>
-    <div class="tabs">
-      <button class="tab active" onclick="switchTab('overview', this)">Genel Bakış &amp; Bulgular</button>
-      <button class="tab" onclick="switchTab('graph', this)">Etkileşimli Korelasyon Grafiği</button>
-      <button class="tab" onclick="switchTab('diff', this)">Görsel --diff Karşılaştırma</button>
+  <section class="content">
+    <div class="tabbar">
+      <div class="tabs">
+        <button class="tab active" onclick="switchTab('overview', this)">Overview</button>
+        <button class="tab" onclick="switchTab('graph', this)">Correlation Graph</button>
+        <button class="tab" onclick="switchTab('diff', this)">Diff</button>
+        <button class="tab" onclick="switchTab('raw', this)">Raw JSON</button>
+      </div>
+      <div class="export-strip" id="exportBar"></div>
     </div>
 
-    <div id="tab-overview">
-      <div class="export-bar" id="exportBar"></div>
-      <div class="kpi-row" id="kpiRow"></div>
-      <div class="card">
-        <h3><span>Varlıklar (Entities)</span><input type="search" id="entSearch" placeholder="Filtrele..." oninput="renderCurrentScan()" /></h3>
-        <div style="overflow-x:auto">
-          <table><thead><tr><th>Tip</th><th>Değer</th><th>Kaynak</th><th>Güven</th><th>Gerekçe</th></tr></thead><tbody id="entBody"></tbody></table>
+    <div class="scroll-area">
+      <!-- OVERVIEW -->
+      <div id="tab-overview">
+        <div id="emptyOverview" class="empty-state">
+          Kayıtlı tarama seçin veya üst çubuktan yeni bir tarama başlatın.
         </div>
-      </div>
-      <div class="card">
-        <h3><span>Bulgular (Findings)</span><input type="search" id="fndSearch" placeholder="Filtrele..." oninput="renderCurrentScan()" /></h3>
-        <div style="overflow-x:auto">
-          <table><thead><tr><th>Seviye</th><th>Kategori</th><th>Anahtar</th><th>Değer</th><th>Güven</th></tr></thead><tbody id="fndBody"></tbody></table>
-        </div>
-      </div>
-    </div>
+        <div id="scanOverviewBody" class="hidden">
+          <div class="metrics-grid" id="metricsGrid"></div>
+          <div class="conf-strip" id="confStrip"></div>
 
-    <div id="tab-graph" class="hidden">
-      <div class="card">
-        <h3><span>Entity Correlation Graph (Düğüme tıklayarak kanıtları inceleyin)</span><span class="mono" id="graphStats" style="color:var(--muted)"></span></h3>
-        <div class="graph-wrap">
-          <canvas id="graphCanvas"></canvas>
+          <div class="panel">
+            <div class="panel-head">
+              <div><span class="panel-title">Entities</span><span class="panel-count" id="entCount">0</span></div>
+              <input type="search" id="entSearch" class="field" style="height:28px;width:230px" placeholder="Varlık, IP, domain filtrele..." oninput="renderCurrentScan()" />
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Type</th><th>Value</th><th>Source</th><th>Confidence</th><th>Reason</th></tr></thead>
+                <tbody id="entBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <div><span class="panel-title">Findings</span><span class="panel-count" id="fndCount">0</span></div>
+              <input type="search" id="fndSearch" class="field" style="height:28px;width:230px" placeholder="Bulgu veya seviye filtrele..." oninput="renderCurrentScan()" />
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Severity</th><th>Category</th><th>Key</th><th>Value</th><th>Confidence</th></tr></thead>
+                <tbody id="fndBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- GRAPH -->
+      <div id="tab-graph" class="hidden">
+        <div class="graph-shell">
+          <div class="canvas-box">
+            <canvas id="graphCanvas"></canvas>
+            <div class="graph-controls">
+              <button class="btn btn-sm" onclick="zoomGraph(1.18)">+</button>
+              <button class="btn btn-sm" onclick="zoomGraph(0.84)">-</button>
+              <button class="btn btn-sm" onclick="resetGraphView()">Reset</button>
+              <span class="btn btn-sm mono" style="cursor:default;color:var(--text-3)" id="graphStats">0 nodes</span>
+            </div>
+          </div>
           <div class="inspector" id="nodeInspector">
-            <p style="color:var(--muted)">Detayları görmek için grafikteki herhangi bir düğüme tıklayın.</p>
+            <div class="panel-title">Node Inspector</div>
+            <p style="color:var(--text-3);font-size:12px">Düğümleri sürükleyebilir, yakınlaştırabilir ve herhangi bir düğüme tıklayarak kanıt ile güven skorunu inceleyebilirsiniz.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- DIFF -->
+      <div id="tab-diff" class="hidden">
+        <div class="panel">
+          <div class="panel-head">
+            <span class="panel-title">Compare Scan Sessions (--diff)</span>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+              <select id="diffBase" class="field" style="height:28px;min-width:210px"></select>
+              <span style="color:var(--text-3)">→</span>
+              <select id="diffCurr" class="field" style="height:28px;min-width:210px"></select>
+              <button class="btn btn-sm btn-primary" onclick="runDiff()">Compare</button>
+            </div>
+          </div>
+          <div id="diffOutput" style="padding:14px">
+            <p style="color:var(--text-3);font-size:12.5px">İki tarama oturumu seçip Compare butonuna basın.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- RAW JSON -->
+      <div id="tab-raw" class="hidden">
+        <div class="panel">
+          <div class="panel-head">
+            <span class="panel-title">Session JSON Payload</span>
+            <button class="btn btn-sm" onclick="copyRaw()">Copy JSON</button>
+          </div>
+          <div style="padding:12px">
+            <pre class="raw-pre" id="rawJsonPre">{}</pre>
           </div>
         </div>
       </div>
     </div>
-
-    <div id="tab-diff" class="hidden">
-      <div class="card">
-        <h3><span>İki Tarama Oturumunu Karşılaştır (--diff)</span></h3>
-        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px">
-          <select id="diffBase" style="flex:1;min-width:220px"></select>
-          <select id="diffCurr" style="flex:1;min-width:220px"></select>
-          <button class="btn btn-primary" onclick="runDiff()">Karşılaştır</button>
-        </div>
-        <div id="diffOutput"><p style="color:var(--muted);font-size:13px">Baz ve güncel tarama seçip Karşılaştır butonuna basın.</p></div>
-      </div>
-    </div>
-  </main>
+  </section>
 </div>
 
 <script>
-const TYPE_COLORS = {
-  domain: "#f97316", subdomain: "#fb923c", ip: "#ef4444", email: "#38bdf8",
-  username: "#4ade80", profile: "#a855f7", coordinates: "#facc15",
-  location: "#fde047", file: "#f472b6", phone: "#10b981", onion_url: "#dc2626"
+const NODE_COLORS = {
+  domain: "#e2e8f0", subdomain: "#94a3b8", ip: "#f87171", email: "#60a5fa",
+  username: "#4ade80", profile: "#c084fc", service: "#f59e0b", url: "#38bdf8",
+  coordinates: "#facc15", location: "#a3e635", file: "#f472b6", phone: "#34d399"
 };
+
 let allScans = [];
 let currentScan = null;
-let graphState = { nodes: [], links: [], selected: null };
+let sidebarFilter = "all";
+
+let gNodes = [];
+let gLinks = [];
+let gSelected = null;
+let gHover = null;
+let gCam = { x: 0, y: 0, zoom: 1 };
+let gDrag = { mode: null, node: null, startX: 0, startY: 0 };
 
 function esc(s) {
-  return String(s ?? "").replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+  return String(s ?? "").replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+}
+
+function confClass(lvl) {
+  const u = String(lvl || "MEDIUM").toUpperCase();
+  return u === "HIGH" ? "badge-high" : u === "LOW" ? "badge-low" : "badge-med";
+}
+
+function sevClass(sev) {
+  const s = String(sev || "info").toLowerCase();
+  if (s === "critical" || s === "high") return "badge-low";
+  if (s === "medium" || s === "warn") return "badge-med";
+  return "badge-info";
+}
+
+function onModuleChange() {
+  const mod = document.getElementById("scanModule").value;
+  const isActive = mod === "active_recon";
+  document.getElementById("activeWarningBar").classList.toggle("hidden", !isActive);
+  document.getElementById("pivotToggleWrap").classList.toggle("hidden", isActive);
+  if (!isActive) document.getElementById("activeAuthCheck").checked = false;
+  updateRunButtonState();
+}
+
+function updateRunButtonState() {
+  const mod = document.getElementById("scanModule").value;
+  const btn = document.getElementById("runScanBtn");
+  const isActive = mod === "active_recon";
+  const authorized = document.getElementById("activeAuthCheck").checked;
+  btn.className = isActive ? "btn btn-danger" : "btn btn-primary";
+  btn.textContent = isActive ? "Run Active Scan" : "Run Scan";
+  btn.disabled = isActive && !authorized;
 }
 
 async function init() {
+  onModuleChange();
   await Promise.all([loadHealth(), loadHistory()]);
 }
 
 async function loadHealth() {
-  const r = await fetch('/api/health');
+  const r = await fetch("/api/health");
   const d = await r.json();
-  document.getElementById('stScans').textContent = d.saved_scans;
-  document.getElementById('stCache').textContent = `${d.cache.active_entries} kayıt`;
-  document.getElementById('stRules').textContent = `${d.plugins.platforms_count}P / ${d.plugins.tech_signatures_count}S`;
+  document.getElementById("stScans").textContent = d.saved_scans;
+  document.getElementById("stCache").textContent = d.cache.active_entries;
+  document.getElementById("stRules").textContent = `${d.plugins.platforms_count}p / ${d.plugins.tech_signatures_count}s`;
 }
 
 async function loadHistory() {
-  const r = await fetch('/api/scans?limit=100');
+  const r = await fetch("/api/scans?limit=150");
   const d = await r.json();
   allScans = d.scans || [];
   renderHistory();
   populateDiffSelects();
-  if (allScans.length && !currentScan) {
-    selectScan(allScans[0].scan_id);
-  }
+  if (allScans.length && !currentScan) selectScan(allScans[0].scan_id);
+}
+
+function setSidebarFilter(kind, btn) {
+  sidebarFilter = kind;
+  document.querySelectorAll(".filter-btn").forEach(b => b.classList.remove("active"));
+  btn.classList.add("active");
+  renderHistory();
 }
 
 function renderHistory() {
-  const q = (document.getElementById('historySearch').value || '').toLowerCase();
-  const list = document.getElementById('historyList');
-  const filtered = allScans.filter(s => (s.target + ' ' + s.module + ' ' + s.scan_id).toLowerCase().includes(q));
-  if (!filtered.length) {
-    list.innerHTML = '<div style="color:var(--muted);font-size:12.5px;padding:10px">Henüz tarama kaydı yok. Yukarıdan ilk taramayı başlatın.</div>';
+  const q = (document.getElementById("historySearch").value || "").toLowerCase();
+  const list = document.getElementById("historyList");
+  const rows = allScans.filter(s => {
+    const mod = (s.module || "").toLowerCase();
+    if (sidebarFilter === "active" && !mod.includes("active")) return false;
+    if (sidebarFilter === "pivot" && !mod.includes("pivot")) return false;
+    if (sidebarFilter === "passive" && (mod.includes("active") || mod.includes("pivot"))) return false;
+    return (s.target + " " + s.module + " " + s.scan_id).toLowerCase().includes(q);
+  });
+  if (!rows.length) {
+    list.innerHTML = '<div class="empty-state" style="padding:24px 8px">Eşleşen kayıt yok.</div>';
     return;
   }
-  list.innerHTML = filtered.map(s => `
-    <div class="scan-item ${currentScan && currentScan.scan_id === s.scan_id ? 'active' : ''}" onclick="selectScan('${esc(s.scan_id)}')">
-      <div class="top"><span class="target">${esc(s.target)}</span><span class="mod-badge">${esc(s.module)}</span></div>
-      <div class="meta"><span>${esc((s.timestamp||'').slice(0,19).replace('T',' '))}</span><span>E:${s.entity_count} F:${s.finding_count}</span></div>
-    </div>
-  `).join('');
+  list.innerHTML = rows.map(s => {
+    const isAct = (s.module || "").includes("active");
+    const sel = currentScan && currentScan.scan_id === s.scan_id ? "active" : "";
+    return `
+      <div class="scan-row ${sel}" onclick="selectScan('${esc(s.scan_id)}')">
+        <div class="scan-row-top">
+          <span class="scan-target">${esc(s.target)}</span>
+          <span class="scan-mod ${isAct ? "is-active" : ""}">${esc(s.module)}</span>
+        </div>
+        <div class="scan-row-meta">
+          <span>${esc((s.timestamp || "").slice(0, 16).replace("T", " "))}</span>
+          <span>${s.entity_count}E · ${s.finding_count}F</span>
+        </div>
+      </div>`;
+  }).join("");
 }
 
 function populateDiffSelects() {
-  const opts = allScans.map(s => `<option value="${esc(s.scan_id)}">${esc(s.target)} [${esc(s.module)}] (${esc((s.timestamp||'').slice(0,16))})</option>`).join('');
-  document.getElementById('diffBase').innerHTML = opts;
-  document.getElementById('diffCurr').innerHTML = opts;
+  const opts = allScans.map(s => `<option value="${esc(s.scan_id)}">${esc(s.target)} [${esc(s.module)}] ${(s.timestamp || "").slice(0, 16)}</option>`).join("");
+  document.getElementById("diffBase").innerHTML = opts;
+  document.getElementById("diffCurr").innerHTML = opts;
   if (allScans.length >= 2) {
-    document.getElementById('diffCurr').value = allScans[0].scan_id;
-    document.getElementById('diffBase').value = allScans[1].scan_id;
+    document.getElementById("diffCurr").value = allScans[0].scan_id;
+    document.getElementById("diffBase").value = allScans[1].scan_id;
   }
 }
 
@@ -294,198 +880,343 @@ async function selectScan(scanId) {
 
 function renderCurrentScan() {
   if (!currentScan) return;
+  document.getElementById("emptyOverview").classList.add("hidden");
+  document.getElementById("scanOverviewBody").classList.remove("hidden");
+
   const sid = encodeURIComponent(currentScan.scan_id);
-  document.getElementById('exportBar').innerHTML = `
-    <a class="btn" href="/api/scans/${sid}/export/stix">STIX 2.1 İndir</a>
-    <a class="btn" href="/api/scans/${sid}/export/misp">MISP JSON İndir</a>
-    <a class="btn" href="/api/scans/${sid}/export/graphml">GraphML (Gephi/Neo4j)</a>
-    <a class="btn" href="/api/scans/${sid}/export/html" target="_blank">Executive HTML (PDF)</a>
-    <a class="btn" href="/api/scans/${sid}/export/json">Ham JSON</a>
+  document.getElementById("exportBar").innerHTML = `
+    <a class="btn btn-sm" href="/api/scans/${sid}/export/stix">STIX 2.1</a>
+    <a class="btn btn-sm" href="/api/scans/${sid}/export/misp">MISP</a>
+    <a class="btn btn-sm" href="/api/scans/${sid}/export/graphml">GraphML</a>
+    <a class="btn btn-sm" href="/api/scans/${sid}/export/html" target="_blank">HTML / PDF</a>
+    <button class="btn btn-sm" style="color:#fca5a5" onclick="deleteCurrentScan()">Delete</button>
   `;
+
   const ents = currentScan.entities || [];
   const fnds = currentScan.findings || [];
   const edges = currentScan.edges || [];
-  document.getElementById('kpiRow').innerHTML = `
-    <div class="kpi"><div class="lbl">Hedef</div><div class="val" style="font-size:15px">${esc(currentScan.target)}</div></div>
-    <div class="kpi"><div class="lbl">Modül</div><div class="val" style="font-size:15px;color:var(--primary)">${esc(currentScan.module)}</div></div>
-    <div class="kpi"><div class="lbl">Varlıklar</div><div class="val">${ents.length}</div></div>
-    <div class="kpi"><div class="lbl">Bulgular</div><div class="val">${fnds.length}</div></div>
-    <div class="kpi"><div class="lbl">İlişki Kenarları</div><div class="val">${edges.length}</div></div>
+  const alerts = fnds.filter(f => ["critical", "high"].includes((f.severity || "").toLowerCase())).length;
+
+  document.getElementById("metricsGrid").innerHTML = `
+    <div class="metric-cell"><div class="metric-lbl">Target</div><div class="metric-val" style="font-size:13.5px">${esc(currentScan.target)}</div></div>
+    <div class="metric-cell"><div class="metric-lbl">Module</div><div class="metric-val" style="font-size:13.5px">${esc(currentScan.module)}</div></div>
+    <div class="metric-cell"><div class="metric-lbl">Entities</div><div class="metric-val">${ents.length}</div></div>
+    <div class="metric-cell"><div class="metric-lbl">Findings / Edges</div><div class="metric-val">${fnds.length} / ${edges.length}</div></div>
+    <div class="metric-cell"><div class="metric-lbl">High / Critical</div><div class="metric-val" style="color:${alerts ? "var(--red)" : "var(--green)"}">${alerts}</div></div>
   `;
 
-  const eq = (document.getElementById('entSearch').value || '').toLowerCase();
-  document.getElementById('entBody').innerHTML = ents
-    .filter(e => (e.entity_type + ' ' + e.value + ' ' + e.source).toLowerCase().includes(eq))
-    .map(e => `<tr>
-      <td><span class="mod-badge">${esc(e.entity_type)}</span></td>
-      <td class="mono">${esc(e.value)}</td>
-      <td>${esc(e.source)}</td>
-      <td><span class="pill ${esc(e.confidence?.level || 'MEDIUM')}">${esc(e.confidence?.level || 'MEDIUM')} ${Math.round((e.confidence?.score||0)*100)}%</span></td>
-      <td style="color:var(--muted)">${esc(e.confidence?.reason || '')}</td>
-    </tr>`).join('') || '<tr><td colspan="5" style="color:var(--muted)">Varlık bulunamadı.</td></tr>';
+  const allScored = [...ents, ...fnds];
+  const hi = allScored.filter(x => x.confidence?.level === "HIGH").length;
+  const md = allScored.filter(x => x.confidence?.level === "MEDIUM").length;
+  const lo = allScored.filter(x => x.confidence?.level === "LOW").length;
+  const tot = Math.max(1, hi + md + lo);
+  document.getElementById("confStrip").innerHTML = `
+    <span style="font-weight:600;color:var(--text)">Confidence</span>
+    <div class="conf-track">
+      <div style="width:${(hi / tot) * 100}%;background:var(--green)"></div>
+      <div style="width:${(md / tot) * 100}%;background:var(--amber)"></div>
+      <div style="width:${(lo / tot) * 100}%;background:var(--red)"></div>
+    </div>
+    <span class="mono">HIGH ${hi} · MED ${md} · LOW ${lo}</span>
+  `;
 
-  const fq = (document.getElementById('fndSearch').value || '').toLowerCase();
-  document.getElementById('fndBody').innerHTML = fnds
-    .filter(f => (f.category + ' ' + f.key + ' ' + JSON.stringify(f.value)).toLowerCase().includes(fq))
-    .map(f => `<tr>
-      <td><span class="pill ${f.severity==='critical'||f.severity==='high'?'LOW':f.severity==='medium'?'MEDIUM':'HIGH'}">${esc((f.severity||'info').toUpperCase())}</span></td>
-      <td>${esc(f.category)}</td>
+  const eq = (document.getElementById("entSearch").value || "").toLowerCase();
+  const fEnts = ents.filter(e => (e.entity_type + " " + e.value + " " + e.source).toLowerCase().includes(eq));
+  document.getElementById("entCount").textContent = fEnts.length;
+  document.getElementById("entBody").innerHTML = fEnts.map(e => `
+    <tr>
+      <td><span class="tag">${esc(e.entity_type)}</span></td>
+      <td class="mono">${esc(e.value)}</td>
+      <td style="color:var(--text-2)">${esc(e.source)}</td>
+      <td><span class="tag ${confClass(e.confidence?.level)}">${esc(e.confidence?.level || "MEDIUM")} ${Math.round((e.confidence?.score || 0) * 100)}%</span></td>
+      <td style="color:var(--text-3)">${esc(e.confidence?.reason || "—")}</td>
+    </tr>`).join("") || '<tr><td colspan="5" style="color:var(--text-3)">Kayıt yok.</td></tr>';
+
+  const fq = (document.getElementById("fndSearch").value || "").toLowerCase();
+  const fFnds = fnds.filter(f => (f.category + " " + f.key + " " + f.severity + " " + JSON.stringify(f.value)).toLowerCase().includes(fq));
+  document.getElementById("fndCount").textContent = fFnds.length;
+  document.getElementById("fndBody").innerHTML = fFnds.map(f => `
+    <tr>
+      <td><span class="tag ${sevClass(f.severity)}">${esc((f.severity || "info").toUpperCase())}</span></td>
+      <td><span class="tag">${esc(f.category)}</span></td>
       <td class="mono">${esc(f.key)}</td>
-      <td class="mono">${esc(typeof f.value === 'object' ? JSON.stringify(f.value) : f.value)}</td>
-      <td><span class="pill ${esc(f.confidence?.level || 'MEDIUM')}">${esc(f.confidence?.level || 'MEDIUM')}</span></td>
-    </tr>`).join('') || '<tr><td colspan="5" style="color:var(--muted)">Bulgu bulunamadı.</td></tr>';
+      <td class="mono" style="color:var(--text-2)">${esc(typeof f.value === "object" ? JSON.stringify(f.value) : f.value)}</td>
+      <td><span class="tag ${confClass(f.confidence?.level)}">${esc(f.confidence?.level || "MEDIUM")}</span></td>
+    </tr>`).join("") || '<tr><td colspan="5" style="color:var(--text-3)">Kayıt yok.</td></tr>';
+
+  document.getElementById("rawJsonPre").textContent = JSON.stringify(currentScan, null, 2);
 }
 
+/* ── Force-Directed Pan/Zoom/Drag Graph ─────────────────────────── */
 async function loadGraph(scanId) {
   const r = await fetch(`/api/scans/${encodeURIComponent(scanId)}/graph`);
   if (!r.ok) return;
   const g = await r.json();
-  document.getElementById('graphStats').textContent = `${g.nodes.length} düğüm • ${g.links.length} kenar`;
-  layoutAndDrawGraph(g.nodes, g.links);
+  document.getElementById("graphStats").textContent = `${g.nodes.length} nodes · ${g.links.length} edges`;
+  initGraphLayout(g.nodes || [], g.links || []);
 }
 
-function layoutAndDrawGraph(nodes, links) {
-  const canvas = document.getElementById('graphCanvas');
-  const rect = canvas.getBoundingClientRect();
-  const w = canvas.width = Math.max(620, rect.width || 720);
-  const h = canvas.height = 480;
+function initGraphLayout(nodes, links) {
+  const canvas = document.getElementById("graphCanvas");
+  const w = canvas.width = Math.max(600, canvas.parentElement.clientWidth || 720);
+  const h = canvas.height = Math.max(460, canvas.parentElement.clientHeight || 540);
   const cx = w / 2, cy = h / 2;
-  const radius = Math.min(w, h) * 0.36;
+  const rad = Math.min(w, h) * 0.34;
 
-  const positioned = nodes.map((n, i) => {
-    const angle = (2 * Math.PI * i) / Math.max(1, nodes.length);
+  gNodes = nodes.map((n, i) => {
+    const a = (2 * Math.PI * i) / Math.max(1, nodes.length);
     return {
       ...n,
-      x: nodes.length === 1 ? cx : cx + radius * Math.cos(angle),
-      y: nodes.length === 1 ? cy : cy + radius * Math.sin(angle),
+      x: i === 0 && nodes.length > 2 ? cx : cx + rad * Math.cos(a),
+      y: i === 0 && nodes.length > 2 ? cy : cy + rad * Math.sin(a),
     };
   });
-  graphState = { nodes: positioned, links, selected: null };
+  gLinks = links;
+  gSelected = null;
+  gCam = { x: 0, y: 0, zoom: 1 };
+  drawGraph();
+}
+
+function screenToWorld(sx, sy) {
+  return { x: (sx - gCam.x) / gCam.zoom, y: (sy - gCam.y) / gCam.zoom };
+}
+
+function zoomGraph(factor) {
+  const canvas = document.getElementById("graphCanvas");
+  const cx = canvas.width / 2, cy = canvas.height / 2;
+  const newZoom = Math.max(0.35, Math.min(3.0, gCam.zoom * factor));
+  gCam.x = cx - ((cx - gCam.x) / gCam.zoom) * newZoom;
+  gCam.y = cy - ((cy - gCam.y) / gCam.zoom) * newZoom;
+  gCam.zoom = newZoom;
+  drawGraph();
+}
+
+function resetGraphView() {
+  gCam = { x: 0, y: 0, zoom: 1 };
   drawGraph();
 }
 
 function drawGraph() {
-  const canvas = document.getElementById('graphCanvas');
-  const ctx = canvas.getContext('2d');
+  const canvas = document.getElementById("graphCanvas");
+  const ctx = canvas.getContext("2d");
   ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.save();
+  ctx.translate(gCam.x, gCam.y);
+  ctx.scale(gCam.zoom, gCam.zoom);
 
-  const byId = Object.fromEntries(graphState.nodes.map(n => [n.id, n]));
-  ctx.lineWidth = 1.4;
-  for (const lk of graphState.links) {
+  const byId = Object.fromEntries(gNodes.map(n => [n.id, n]));
+  const focusId = gSelected?.id || gHover?.id || null;
+
+  for (const lk of gLinks) {
     const a = byId[lk.source], b = byId[lk.target];
     if (!a || !b) continue;
-    ctx.strokeStyle = 'rgba(217,70,239,0.45)';
-    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
-    const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
-    ctx.fillStyle = '#94a3b8'; ctx.font = '10px sans-serif';
-    ctx.fillText(lk.edge_type, mx + 4, my - 3);
-  }
-
-  for (const n of graphState.nodes) {
-    const col = TYPE_COLORS[n.type] || '#38bdf8';
-    const isSel = graphState.selected && graphState.selected.id === n.id;
+    const isHi = focusId && (lk.source === focusId || lk.target === focusId);
+    ctx.strokeStyle = isHi ? "#94a3b8" : "#283042";
+    ctx.lineWidth = isHi ? 1.8 : 1.1;
     ctx.beginPath();
-    ctx.arc(n.x, n.y, isSel ? 17 : 13, 0, Math.PI * 2);
-    ctx.fillStyle = col;
-    ctx.shadowColor = col; ctx.shadowBlur = isSel ? 18 : 8;
-    ctx.fill();
-    ctx.shadowBlur = 0;
-    ctx.strokeStyle = isSel ? '#ffffff' : '#0f1018';
-    ctx.lineWidth = isSel ? 2.5 : 1.5;
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
     ctx.stroke();
 
-    ctx.fillStyle = '#f8fafc'; ctx.font = '11px monospace';
-    const lbl = n.label.length > 26 ? n.label.slice(0, 24) + '..' : n.label;
-    ctx.fillText(lbl, n.x - 24, n.y + 26);
+    // Directional arrowhead
+    const ang = Math.atan2(b.y - a.y, b.x - a.x);
+    const ex = b.x - Math.cos(ang) * 16;
+    const ey = b.y - Math.sin(ang) * 16;
+    ctx.fillStyle = isHi ? "#cbd5e1" : "#3b455c";
+    ctx.beginPath();
+    ctx.moveTo(ex, ey);
+    ctx.lineTo(ex - 7 * Math.cos(ang - 0.4), ey - 7 * Math.sin(ang - 0.4));
+    ctx.lineTo(ex - 7 * Math.cos(ang + 0.4), ey - 7 * Math.sin(ang + 0.4));
+    ctx.closePath();
+    ctx.fill();
+
+    if (isHi || gNodes.length <= 16) {
+      ctx.fillStyle = isHi ? "#cbd5e1" : "#636c7e";
+      ctx.font = "10px monospace";
+      ctx.fillText(lk.edge_type, (a.x + b.x) / 2 + 4, (a.y + b.y) / 2 - 4);
+    }
   }
+
+  for (const n of gNodes) {
+    const col = NODE_COLORS[n.type] || "#94a3b8";
+    const isSel = gSelected && gSelected.id === n.id;
+    const r = isSel ? 13 : 10;
+
+    ctx.beginPath();
+    ctx.arc(n.x, n.y, r, 0, Math.PI * 2);
+    ctx.fillStyle = "#11141c";
+    ctx.fill();
+    ctx.lineWidth = isSel ? 2.6 : 1.8;
+    ctx.strokeStyle = isSel ? "#ffffff" : col;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(n.x, n.y, 3.5, 0, Math.PI * 2);
+    ctx.fillStyle = col;
+    ctx.fill();
+
+    const lbl = n.label.length > 28 ? n.label.slice(0, 26) + ".." : n.label;
+    ctx.font = "11px monospace";
+    ctx.fillStyle = isSel ? "#ffffff" : "#cbd5e1";
+    ctx.fillText(lbl, n.x + 14, n.y + 4);
+  }
+  ctx.restore();
 }
 
-document.getElementById('graphCanvas').addEventListener('click', (ev) => {
-  const canvas = ev.target;
-  const rect = canvas.getBoundingClientRect();
-  const x = (ev.clientX - rect.left) * (canvas.width / rect.width);
-  const y = (ev.clientY - rect.top) * (canvas.height / rect.height);
-  const hit = graphState.nodes.find(n => Math.hypot(n.x - x, n.y - y) <= 18);
-  graphState.selected = hit || null;
-  drawGraph();
-  const box = document.getElementById('nodeInspector');
-  if (!hit) {
-    box.innerHTML = '<p style="color:var(--muted)">Detayları görmek için bir düğüme tıklayın.</p>';
-    return;
-  }
-  box.innerHTML = `
-    <div style="margin-bottom:8px"><span class="mod-badge">${esc(hit.type)}</span> <span class="pill ${esc(hit.confidence?.level||'MEDIUM')}">${esc(hit.confidence?.level||'MEDIUM')} ${Math.round((hit.confidence?.score||0)*100)}%</span></div>
-    <div class="mono" style="font-weight:700;margin-bottom:8px;color:var(--cyan)">${esc(hit.label)}</div>
-    <div style="color:var(--muted);margin-bottom:10px">Kaynak: ${esc(hit.source)}<br/>Gerekçe: ${esc(hit.confidence?.reason || '—')}</div>
-    <pre style="white-space:pre-wrap;font-size:11px;color:#cbd5e1;background:#0a0c14;padding:8px;border-radius:8px">${esc(JSON.stringify(hit.attributes || {}, null, 2))}</pre>
-  `;
-});
+function hitNode(sx, sy) {
+  const w = screenToWorld(sx, sy);
+  return gNodes.find(n => Math.hypot(n.x - w.x, n.y - w.y) <= 15);
+}
 
+const gCanvas = document.getElementById("graphCanvas");
+gCanvas.addEventListener("mousedown", ev => {
+  const rect = gCanvas.getBoundingClientRect();
+  const sx = (ev.clientX - rect.left) * (gCanvas.width / rect.width);
+  const sy = (ev.clientY - rect.top) * (gCanvas.height / rect.height);
+  const node = hitNode(sx, sy);
+  if (node) {
+    gDrag = { mode: "node", node, startX: sx, startY: sy };
+    selectGraphNode(node);
+  } else {
+    gDrag = { mode: "pan", node: null, startX: sx - gCam.x, startY: sy - gCam.y };
+  }
+});
+window.addEventListener("mousemove", ev => {
+  const rect = gCanvas.getBoundingClientRect();
+  if (!rect.width) return;
+  const sx = (ev.clientX - rect.left) * (gCanvas.width / rect.width);
+  const sy = (ev.clientY - rect.top) * (gCanvas.height / rect.height);
+  if (gDrag.mode === "node" && gDrag.node) {
+    const w = screenToWorld(sx, sy);
+    gDrag.node.x = w.x;
+    gDrag.node.y = w.y;
+    drawGraph();
+  } else if (gDrag.mode === "pan") {
+    gCam.x = sx - gDrag.startX;
+    gCam.y = sy - gDrag.startY;
+    drawGraph();
+  } else if (ev.target === gCanvas) {
+    const h = hitNode(sx, sy);
+    if (h !== gHover) { gHover = h; drawGraph(); }
+  }
+});
+window.addEventListener("mouseup", () => { gDrag = { mode: null, node: null, startX: 0, startY: 0 }; });
+gCanvas.addEventListener("wheel", ev => {
+  ev.preventDefault();
+  zoomGraph(ev.deltaY < 0 ? 1.12 : 0.89);
+}, { passive: false });
+
+function selectGraphNode(n) {
+  gSelected = n;
+  drawGraph();
+  document.getElementById("nodeInspector").innerHTML = `
+    <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+      <span class="tag">${esc(n.type)}</span>
+      <span class="tag ${confClass(n.confidence?.level)}">${esc(n.confidence?.level || "MEDIUM")} ${Math.round((n.confidence?.score || 0) * 100)}%</span>
+    </div>
+    <div class="mono" style="font-size:13px;font-weight:600;word-break:break-all">${esc(n.label)}</div>
+    <div style="font-size:12px;color:var(--text-2)">
+      <div><strong>Source:</strong> <span class="mono">${esc(n.source)}</span></div>
+      <div style="margin-top:4px"><strong>Reason:</strong> ${esc(n.confidence?.reason || "—")}</div>
+    </div>
+    <pre>${esc(JSON.stringify(n.attributes || {}, null, 2))}</pre>
+  `;
+}
+
+/* ── Diff & Actions ─────────────────────────────────────────────── */
 async function runDiff() {
-  const b = document.getElementById('diffBase').value;
-  const c = document.getElementById('diffCurr').value;
+  const b = document.getElementById("diffBase").value;
+  const c = document.getElementById("diffCurr").value;
   if (!b || !c) return;
   const r = await fetch(`/api/diff?baseline=${encodeURIComponent(b)}&current=${encodeURIComponent(c)}`);
   const d = await r.json();
   const rows = [
-    ...(d.added||[]).map(x => `<tr><td><span class="pill HIGH">+ EKLENDİ</span></td><td>${esc(x.kind)}:${esc(x.type)}</td><td class="mono">${esc(x.value)}</td></tr>`),
-    ...(d.removed||[]).map(x => `<tr><td><span class="pill LOW">- EKSİLDİ</span></td><td>${esc(x.kind)}:${esc(x.type)}</td><td class="mono">${esc(x.value)}</td></tr>`),
-    ...(d.changed||[]).map(x => `<tr><td><span class="pill MEDIUM">~ DEĞİŞTİ</span></td><td>${esc(x.kind)}:${esc(x.type)}</td><td class="mono">${esc(x.key)} (${esc(JSON.stringify(x.changes))})</td></tr>`),
-  ].join('') || '<tr><td colspan="3" style="color:var(--muted)">İki tarama arasında değişiklik yok.</td></tr>';
-  document.getElementById('diffOutput').innerHTML = `
-    <div style="margin-bottom:10px;font-size:13px">
-      <strong style="color:#34d399">+${d.counts.added} Eklenen</strong> •
-      <strong style="color:#f87171">-${d.counts.removed} Eksilen</strong> •
-      <strong style="color:#fbbf24">~${d.counts.changed} Değişen</strong> •
-      <span style="color:var(--muted)">=${d.counts.unchanged} Değişmeyen</span>
+    ...(d.added || []).map(x => `<tr class="diff-row-add"><td class="mono" style="color:var(--green)">+ ADD</td><td><span class="tag">${esc(x.kind)}:${esc(x.type)}</span></td><td class="mono">${esc(x.value)}</td></tr>`),
+    ...(d.removed || []).map(x => `<tr class="diff-row-del"><td class="mono" style="color:var(--red)">- DEL</td><td><span class="tag">${esc(x.kind)}:${esc(x.type)}</span></td><td class="mono">${esc(x.value)}</td></tr>`),
+    ...(d.changed || []).map(x => `<tr class="diff-row-chg"><td class="mono" style="color:var(--amber)">~ CHG</td><td><span class="tag">${esc(x.kind)}:${esc(x.type)}</span></td><td class="mono">${esc(x.key)} → ${esc(JSON.stringify(x.changes))}</td></tr>`),
+  ].join("") || '<tr><td colspan="3" style="color:var(--text-3)">İki tarama arasında fark bulunmadı.</td></tr>';
+
+  document.getElementById("diffOutput").innerHTML = `
+    <div class="mono" style="font-size:12px;margin-bottom:12px;color:var(--text-2)">
+      <span style="color:var(--green)">+${d.counts.added} added</span> ·
+      <span style="color:var(--red)">-${d.counts.removed} removed</span> ·
+      <span style="color:var(--amber)">~${d.counts.changed} changed</span> ·
+      <span>${d.counts.unchanged} unchanged</span>
     </div>
-    <table><thead><tr><th>Durum</th><th>Tür</th><th>Detay</th></tr></thead><tbody>${rows}</tbody></table>
+    <div class="table-wrap"><table><thead><tr><th style="width:90px">Status</th><th style="width:170px">Type</th><th>Detail</th></tr></thead><tbody>${rows}</tbody></table></div>
   `;
 }
 
 async function launchScan() {
-  const mod = document.getElementById('scanModule').value;
-  const target = document.getElementById('scanTarget').value.trim();
+  const mod = document.getElementById("scanModule").value;
+  const target = document.getElementById("scanTarget").value.trim();
   if (!target) return;
-  const btn = document.getElementById('runScanBtn');
-  const st = document.getElementById('scanStatus');
-  btn.disabled = true; st.textContent = 'Tarama çalışıyor...';
+  const authorized = document.getElementById("activeAuthCheck").checked;
+  if (mod === "active_recon" && !authorized) {
+    document.getElementById("scanStatus").textContent = "Yetkili izin onayı zorunlu.";
+    return;
+  }
+  const btn = document.getElementById("runScanBtn");
+  const st = document.getElementById("scanStatus");
+  btn.disabled = true;
+  st.textContent = "Running...";
   try {
-    const r = await fetch('/api/scan', {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json'},
+    const r = await fetch("/api/scan", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         module: mod,
         target,
-        pivot: document.getElementById('scanPivot').checked,
-        no_cache: document.getElementById('scanNoCache').checked,
+        pivot: mod !== "active_recon" && document.getElementById("scanPivot").checked,
+        no_cache: document.getElementById("scanNoCache").checked,
+        authorized,
       }),
     });
     const d = await r.json();
-    if (!r.ok) throw new Error(d.detail || 'Tarama başarısız');
-    st.textContent = `Tamamlandı (${d.scan_id})`;
+    if (!r.ok) throw new Error(d.detail || "Scan failed");
+    st.textContent = `Saved ${d.scan_id}`;
     await Promise.all([loadHealth(), loadHistory()]);
     await selectScan(d.scan_id);
   } catch (e) {
-    st.textContent = 'Hata: ' + e.message;
+    st.textContent = "Error: " + e.message;
   } finally {
-    btn.disabled = false;
+    updateRunButtonState();
   }
 }
 
+async function deleteCurrentScan() {
+  if (!currentScan) return;
+  await fetch(`/api/scans/${encodeURIComponent(currentScan.scan_id)}`, { method: "DELETE" });
+  currentScan = null;
+  document.getElementById("emptyOverview").classList.remove("hidden");
+  document.getElementById("scanOverviewBody").classList.add("hidden");
+  await Promise.all([loadHealth(), loadHistory()]);
+}
+
 async function clearCache() {
-  await fetch('/api/cache/clear', { method: 'POST' });
+  await fetch("/api/cache/clear", { method: "POST" });
   await loadHealth();
 }
 
-function switchTab(name, el) {
-  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
-  el.classList.add('active');
-  ['overview', 'graph', 'diff'].forEach(t => {
-    document.getElementById('tab-' + t).classList.toggle('hidden', t !== name);
-  });
-  if (name === 'graph' && currentScan) loadGraph(currentScan.scan_id);
+function copyRaw() {
+  if (navigator.clipboard) navigator.clipboard.writeText(document.getElementById("rawJsonPre").textContent);
 }
+
+function switchTab(name, el) {
+  document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+  el.classList.add("active");
+  ["overview", "graph", "diff", "raw"].forEach(t => {
+    document.getElementById("tab-" + t).classList.toggle("hidden", t !== name);
+  });
+  if (name === "graph" && currentScan) loadGraph(currentScan.scan_id);
+}
+
+document.addEventListener("keydown", e => {
+  if (e.key === "/" && document.activeElement.tagName !== "INPUT") {
+    e.preventDefault();
+    document.getElementById("historySearch").focus();
+  }
+});
 
 init();
 </script>

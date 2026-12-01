@@ -297,6 +297,75 @@ def cmd_ip(
     )
 
 
+@app.command(name="active", help="[YETKİLİ] Canlı HTTP probe, temel TCP port/banner, TLS SAN ve wildcard DNS taraması")
+def cmd_active(
+    target: str = typer.Option(..., "--target", "-t", help="İzinli hedef domain, URL veya IP"),
+    authorized: bool = typer.Option(
+        False,
+        "--authorized",
+        help="Bu hedef üzerinde yazılı/resmi tarama iznine sahip olduğunuzu beyan eder",
+    ),
+    ports: Optional[str] = typer.Option(
+        None, "--ports", "-p", help="Virgülle ayrılmış port listesi (varsayılan: güvenli temel servis portları)"
+    ),
+    no_ports: bool = typer.Option(False, "--no-ports", help="TCP port kontrolünü atla"),
+    no_http: bool = typer.Option(False, "--no-http", help="Canlı HTTP/HTTPS probing adımını atla"),
+    no_tls: bool = typer.Option(False, "--no-tls", help="Derin TLS/SAN incelemesini atla"),
+    output: str = typer.Option("json", "--output", "-o", help="json | csv | both | none"),
+    diff: bool = typer.Option(False, "--diff", help="Önceki aktif taramayla açık port/servis farklarını göster"),
+    diff_out: bool = typer.Option(False, "--diff-out", help="Bağımsız diff raporu kaydet"),
+    webhook: Optional[str] = typer.Option(None, "--webhook", help="Değişiklik bildirimi webhook URL"),
+    export: Optional[str] = typer.Option(None, "--export", "-e", help="stix | misp | graphml"),
+) -> None:
+    print_banner()
+    from modules.active_recon import print_active_warning, run_active_recon
+
+    if not RUNTIME_STATE["raw_json"]:
+        print_active_warning(target)
+
+    if not authorized:
+        if RUNTIME_STATE["raw_json"]:
+            console.print("[red]Aktif tarama için --authorized bayrağı zorunludur.[/red]")
+            raise typer.Exit(2)
+        confirmed = typer.confirm(
+            f"'{target}' hedefi üzerinde doğrudan aktif tarama yapmak için resmi/yazılı izniniz olduğunu onaylıyor musunuz?",
+            default=False,
+        )
+        if not confirmed:
+            console.print("[yellow]Aktif tarama iptal edildi. Hedefe hiçbir paket gönderilmedi.[/yellow]")
+            raise typer.Exit(0)
+
+    port_list = None
+    if ports:
+        try:
+            port_list = [int(p.strip()) for p in ports.split(",") if p.strip()]
+        except ValueError:
+            console.print("[red]Geçersiz port listesi. Örnek: --ports 80,443,22,8080[/red]")
+            raise typer.Exit(2)
+
+    result = asyncio.run(
+        run_active_recon(
+            target,
+            authorized=True,
+            ports=port_list,
+            check_ports=not no_ports,
+            check_http=not no_http,
+            check_tls=not no_tls,
+            display=not RUNTIME_STATE["raw_json"],
+        )
+    )
+    _finalize_scan(
+        module_name="active_recon",
+        target=target,
+        raw_data=result,
+        output=output,
+        diff=diff,
+        diff_out=diff_out,
+        webhook=webhook,
+        export=export,
+    )
+
+
 @app.command(name="rdap", help="Pasif RDAP / WHOIS alan adı yaşı, registrar, nameserver ve IP CIDR analizi")
 def cmd_rdap(
     target: str = typer.Option(..., "--target", "-t", help="Alan adı veya IP adresi"),

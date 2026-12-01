@@ -35,15 +35,23 @@ TEMPLATES_DIR = Path(__file__).parent / "templates"
 
 
 class LaunchScanRequest(BaseModel):
-    module: str = Field(..., description="username | email | subdomains | ip | web_recon | rdap | phone | full_recon")
+    module: str = Field(..., description="username | email | subdomains | ip | web_recon | rdap | phone | full_recon | active_recon")
     target: str = Field(..., min_length=1, max_length=256)
     pivot: bool = False
     max_depth: int = Field(default=2, ge=1, le=4)
     no_cache: bool = False
+    authorized: bool = False
 
 
-async def _execute_module(module: str, target: str) -> Any:
+async def _execute_module(module: str, target: str, *, authorized: bool = False) -> Any:
     mod = module.strip().lower()
+    if mod in ("active", "active_recon"):
+        from modules.active_recon import AuthorizationRequiredError, run_active_recon
+        if not authorized:
+            raise AuthorizationRequiredError(
+                "Aktif tarama için yetkili izin kutucuğunu işaretlemeniz zorunludur."
+            )
+        return await run_active_recon(target, authorized=True, display=False)
     if mod == "username":
         from modules.username_lookup import lookup_username, to_dict_list
         return to_dict_list(await lookup_username(target, show_progress=False))
@@ -262,7 +270,7 @@ def create_studio_app(
                 piv = await run_pivot_pipeline(mod, tgt, max_depth=req.max_depth)
                 session = piv.session
             else:
-                raw = await _execute_module(mod, tgt)
+                raw = await _execute_module(mod, tgt, authorized=req.authorized)
                 session = build_scan_session(mod, tgt, raw)
 
             prev = active_db.get_latest_scan(tgt, module=session.module)
@@ -275,6 +283,8 @@ def create_studio_app(
                 "summary": session.summary,
                 "diff": diff_data,
             }
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         except Exception as exc:

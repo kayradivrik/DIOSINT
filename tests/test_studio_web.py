@@ -68,6 +68,10 @@ def test_studio_api_endpoints_end_to_end(tmp_path: Path) -> None:
     new_id = r_scan.json()["scan_id"]
     assert test_db.get_scan(new_id) is not None
 
-    # 8. Silme ve önbellek temizleme
+    # 8. Aktif tarama yetki onayı olmadan 403 reddetmeli!
+    r_unauth = client.post("/api/scan", json={"module": "active_recon", "target": "127.0.0.1", "authorized": False})
+    assert r_unauth.status_code == 403
+
+    # 9. Silme ve önbellek temizleme
     assert client.delete(f"/api/scans/{new_id}").status_code == 200
     assert client.post("/api/cache/clear").status_code == 200

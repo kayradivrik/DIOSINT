@@ -150,8 +150,11 @@ def render_menu() -> None:
     menu_content.append(" [23] ", style="bold #f59e0b")
     menu_content.append("DIOSINT Studio (Web UI)  ", style="bold #f59e0b")
     menu_content.append(" [24] ", style="bold #10b981")
-    menu_content.append("Sistem Teşhisi (Doctor)\n\n", style="bold #10b981")
+    menu_content.append("Sistem Teşhisi (Doctor)\n", style="bold #10b981")
 
+    # 9. Satır (Yetkili Aktif Keşif & Çıkış)
+    menu_content.append(" [25] ", style="bold #ef4444")
+    menu_content.append("Active Recon [YETKİLİ]   ", style="bold #ef4444")
     menu_content.append(" [00] ", style="bold #ef4444")
     menu_content.append("Exit / Çıkış\n", style="bold #ef4444")
 
@@ -592,6 +595,26 @@ def run_doctor_interactive() -> None:
     display_doctor_report(run_doctor())
 
 
+def run_active_interactive() -> None:
+    from modules.active_recon import print_active_warning, run_active_recon
+
+    console.print("\n[bold red]=== [25] ACTIVE RECON (YETKİLİ AKTİF KEŞİF) ===[/bold red]\n")
+    target = Prompt.ask("[bold white]İzinli Hedef Domain, URL veya IP (Örn: example.com)[/bold white]")
+    if not target:
+        return
+    print_active_warning(target)
+    if not Confirm.ask(
+        f"[bold red]'{target}' hedefi üzerinde yazılı/resmi tarama izniniz olduğunu onaylıyor musunuz?[/bold red]",
+        default=False,
+    ):
+        console.print("[yellow]Aktif tarama iptal edildi. Hedefe hiçbir paket gönderilmedi.[/yellow]\n")
+        return
+
+    with console.status("[bold red]Yetkili aktif HTTP/TCP/TLS/Wildcard taraması yürütülüyor...[/bold red]", spinner="dots"):
+        res = asyncio.run(run_active_recon(target, authorized=True))
+    _persist_and_diff("active_recon", target, res)
+
+
 # ── Ana Döngü ────────────────────────────────────────────────────────────────
 
 def main() -> None:
@@ -657,6 +680,8 @@ def main() -> None:
             run_studio_interactive()
         elif choice == "24":
             run_doctor_interactive()
+        elif choice == "25":
+            run_active_interactive()
         else:
             console.print("[red]Geçersiz seçim! Lütfen menüdeki bir numarayı girin.[/red]")
 
