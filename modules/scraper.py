@@ -354,13 +354,13 @@ async def audit_sensitive_files(target_url: str, client: ResilientHTTPClient = h
 
 # ─── SSL VE DNS ANALİZİ ──────────────────────────────────────────────────────
 
-def inspect_ssl_certificate(domain: str) -> dict[str, Any]:
+def inspect_ssl_certificate(domain: str, port: int = 443) -> dict[str, Any]:
     """Hedef sunucunun SSL/TLS sertifikasını ve protokol sürümünü inceler."""
     try:
         ctx = ssl.create_default_context()
         with ctx.wrap_socket(socket.socket(), server_hostname=domain) as s:
             s.settimeout(5.0)
-            s.connect((domain, 443))
+            s.connect((domain, port))
             cert = s.getpeercert()
             tls_version = s.version()
 
@@ -443,6 +443,8 @@ async def scrape_target(
 
     parsed = urlparse(target_url)
     domain = parsed.netloc
+    hostname = parsed.hostname or domain.split(":")[0]
+    ssl_port = parsed.port or 443
 
     console.print(f"\n[bold cyan][*] Derin Web ve Güvenlik Keşfi Başlatılıyor:[/] [yellow]{target_url}[/]")
     console.print("[dim]Teknolojiler (55+ imza), SSL/TLS, Çerezler, CORS, DMARC, robots/sitemap/security.txt ve .map analiz ediliyor...[/]\n")
@@ -474,15 +476,15 @@ async def scrape_target(
         "confidence": evaluate_confidence("api_verified", reason="Doğrudan pasif HTTP/TLS yanıt analizi").to_dict(),
     }
 
-    ssl_task = asyncio.to_thread(inspect_ssl_certificate, domain)
-    dns_task = inspect_dns_security(domain, client=client)
+    ssl_task = asyncio.to_thread(inspect_ssl_certificate, hostname, ssl_port)
+    dns_task = inspect_dns_security(hostname, client=client)
     cors_task = audit_cors(target_url, client=client)
     files_task = audit_sensitive_files(target_url, client=client)
 
     main_res = await client.get(target_url, module="web_recon", timeout=DEFAULT_TIMEOUT)
     if main_res.status_code is not None:
         result["status_code"] = main_res.status_code
-        html = main_res.text or ""
+        html = (main_res.text or "")[:2_000_000]
         soup = BeautifulSoup(html, "lxml")
 
         title_tag = soup.find("title")
@@ -524,15 +526,15 @@ async def scrape_target(
             discover_source_maps(html, target_url, client=client),
         )
 
-        if r_robots.status_code == 200 and r_robots.text.strip():
+        if r_robots.status_code == 200 and (r_robots.text or "").strip():
             result["endpoints"]["robots_txt"] = True
             result["endpoints"]["robots_details"] = parse_robots_txt(r_robots.text)
-        if r_sitemap.status_code == 200 and "<urlset" in r_sitemap.text.lower() or (
-            r_sitemap.status_code == 200 and "<sitemapindex" in r_sitemap.text.lower()
-        ):
+        sitemap_body = (r_sitemap.text or "").lower()
+        if r_sitemap.status_code == 200 and ("<urlset" in sitemap_body or "<sitemapindex" in sitemap_body):
             result["endpoints"]["sitemap_xml"] = True
             result["endpoints"]["sitemap_details"] = parse_sitemap_xml(r_sitemap.text)
-        if r_sec.status_code == 200 and ("contact:" in r_sec.text.lower() or "expires:" in r_sec.text.lower()):
+        sec_body = (r_sec.text or "").lower()
+        if r_sec.status_code == 200 and ("contact:" in sec_body or "expires:" in sec_body):
             result["endpoints"]["security_txt"] = True
             result["endpoints"]["security_txt_details"] = parse_security_txt(r_sec.text)
 

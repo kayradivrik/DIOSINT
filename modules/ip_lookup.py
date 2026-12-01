@@ -92,25 +92,31 @@ async def get_ip_geolocation(
     return {"status": "fail", "message": res_fb.error or res_https.error or "Coğrafi konum alınamadı"}
 
 
-async def get_reverse_dns(ip: str) -> str:
-    """IP adresi için PTR ters DNS çözümlemesi yapar."""
+async def get_reverse_dns(ip: str, timeout: float = 5.0) -> str:
+    """IP adresi için zaman aşımlı PTR ters DNS çözümlemesi yapar."""
     try:
         loop = asyncio.get_running_loop()
-        hostname, *_ = await loop.run_in_executor(None, socket.gethostbyaddr, ip)
+        hostname, *_ = await asyncio.wait_for(
+            loop.run_in_executor(None, socket.gethostbyaddr, ip),
+            timeout=timeout,
+        )
         return hostname
-    except socket.herror:
+    except (socket.herror, asyncio.TimeoutError):
         return "None"
     except Exception as e:
         return f"Error: {e}"
 
 
-async def resolve_domain(domain: str) -> list[str]:
-    """Alan adını IPv4/IPv6 adreslerine çözümler."""
+async def resolve_domain(domain: str, timeout: float = 5.0) -> list[str]:
+    """Alan adını zaman aşımlı olarak IPv4/IPv6 adreslerine çözümler."""
     try:
         loop = asyncio.get_running_loop()
-        info = await loop.run_in_executor(None, lambda: socket.getaddrinfo(domain, None))
+        info = await asyncio.wait_for(
+            loop.run_in_executor(None, lambda: socket.getaddrinfo(domain, None)),
+            timeout=timeout,
+        )
         return sorted({item[4][0] for item in info})
-    except (socket.gaierror, Exception):
+    except (socket.gaierror, asyncio.TimeoutError, Exception):
         return []
 
 

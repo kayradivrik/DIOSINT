@@ -58,6 +58,7 @@ from modules.username_lookup import lookup_username, to_dict_list as username_to
 from utils.cache_manager import response_cache
 from utils.exporters import export_session
 from utils.http_client import configure_http_client, http_client
+from utils.logger import logger
 from utils.output_handler import save_report
 
 
@@ -297,8 +298,8 @@ def run_discord() -> None:
         res = asyncio.run(
             http_client.get(f"https://discord.com/api/v9/invites/{code}?with_counts=true", module="default", timeout=8.0)
         )
-    if res.status_code == 200 and res.json():
-        d = res.json()
+    d = res.safe_json() if res.status_code == 200 else None
+    if isinstance(d, dict) and d.get("guild"):
         guild = d.get("guild", {})
         table = Table(title=f"Discord Sunucusu: {guild.get('name')}", border_style="#d946ef")
         table.add_column("Özellik", style="bold #ec4899")
@@ -460,7 +461,12 @@ def run_pivot_interactive() -> None:
     target = Prompt.ask("[bold white]Başlangıç Hedefi[/bold white]")
     if not target:
         return
-    depth = int(Prompt.ask("[bold white]Maksimum Pivot Derinliği (1-3)[/bold white]", default=str(PIVOT_MAX_DEPTH)))
+    raw_depth = Prompt.ask("[bold white]Maksimum Pivot Derinliği (1-3)[/bold white]", default=str(PIVOT_MAX_DEPTH))
+    try:
+        depth = max(1, min(4, int(raw_depth)))
+    except ValueError:
+        depth = PIVOT_MAX_DEPTH
+        console.print(f"[yellow]Geçersiz derinlik değeri, varsayılan ({depth}) kullanılıyor.[/yellow]")
     with console.status("[bold #38bdf8]Zincirleme korelasyon taraması yürütülüyor...[/bold #38bdf8]", spinner="dots"):
         res = asyncio.run(run_pivot_pipeline(mod, target, max_depth=depth))
     display_pivot_summary(res)
@@ -632,58 +638,53 @@ def main() -> None:
         if choice in ("0", "00", "exit", "quit", "q"):
             console.print("\n[bold #d946ef]DIOSINT kapatıldı. Güvenli günler![/bold #d946ef]\n")
             break
-        elif choice == "1":
-            run_google_dork()
-        elif choice == "2":
-            run_username()
-        elif choice == "3":
-            run_email()
-        elif choice == "4":
-            run_phone()
-        elif choice == "5":
-            run_full_recon()
-        elif choice == "6":
-            run_domain()
-        elif choice == "7":
-            run_ip()
-        elif choice == "8":
-            run_discord()
-        elif choice == "9":
-            run_robots()
-        elif choice == "10":
-            run_github()
-        elif choice == "11":
-            run_darkweb()
-        elif choice == "12":
-            run_geoint()
-        elif choice == "13":
-            run_subdomains()
-        elif choice == "14":
-            run_exif()
-        elif choice == "15":
-            run_reports()
-        elif choice == "16":
-            run_cybernotes()
-        elif choice == "17":
-            run_pivot_interactive()
-        elif choice == "18":
-            run_history_and_diff()
-        elif choice == "19":
-            run_export_interactive()
-        elif choice == "20":
-            run_plugins_and_cache()
-        elif choice == "21":
-            run_rdap_interactive()
-        elif choice == "22":
-            run_batch_interactive()
-        elif choice == "23":
-            run_studio_interactive()
-        elif choice == "24":
-            run_doctor_interactive()
-        elif choice == "25":
-            run_active_interactive()
-        else:
+
+        handlers = {
+            "1": run_google_dork,
+            "2": run_username,
+            "3": run_email,
+            "4": run_phone,
+            "5": run_full_recon,
+            "6": run_domain,
+            "7": run_ip,
+            "8": run_discord,
+            "9": run_robots,
+            "10": run_github,
+            "11": run_darkweb,
+            "12": run_geoint,
+            "13": run_subdomains,
+            "14": run_exif,
+            "15": run_reports,
+            "16": run_cybernotes,
+            "17": run_pivot_interactive,
+            "18": run_history_and_diff,
+            "19": run_export_interactive,
+            "20": run_plugins_and_cache,
+            "21": run_rdap_interactive,
+            "22": run_batch_interactive,
+            "23": run_studio_interactive,
+            "24": run_doctor_interactive,
+            "25": run_active_interactive,
+        }
+
+        handler = handlers.get(choice)
+        if handler is None:
             console.print("[red]Geçersiz seçim! Lütfen menüdeki bir numarayı girin.[/red]")
+        else:
+            try:
+                handler()
+            except KeyboardInterrupt:
+                console.print("\n[yellow]İşlem kullanıcı tarafından iptal edildi.[/yellow]")
+            except Exception as exc:
+                logger.exception("Terminal menü hatası (seçim=%s): %s", choice, exc)
+                console.print(
+                    Panel(
+                        f"[bold red]Beklenmeyen bir hata yakalandı (uygulama korundu):[/]\n{exc}\n"
+                        "[dim]Ayrıntılar logs/diosint.log dosyasına kaydedildi.[/dim]",
+                        title="Hata Koruması",
+                        border_style="red",
+                    )
+                )
 
         console.print("[dim]Devam etmek için Enter'a basın...[/dim]", end="")
         try:

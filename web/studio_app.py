@@ -9,6 +9,7 @@ grafiği, görsel --diff ve tek tıkla STIX/MISP/GraphML dışa aktarım arayüz
 from __future__ import annotations
 
 import json
+import socket
 import tempfile
 from datetime import datetime
 from pathlib import Path
@@ -299,9 +300,24 @@ def create_studio_app(
     return studio
 
 
-def run_studio(host: str = STUDIO_HOST, port: int = STUDIO_PORT) -> None:
-    """Uvicorn ile yerel DIOSINT Studio sunucusunu başlatır."""
+def find_available_port(host: str = STUDIO_HOST, start_port: int = STUDIO_PORT, max_tries: int = 20) -> int:
+    """İstenen port doluysa otomatik olarak en yakın boş portu bulur (WinError 10048 koruması)."""
+    for candidate in range(int(start_port), int(start_port) + max_tries):
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            try:
+                s.bind((host, candidate))
+                return candidate
+            except OSError:
+                continue
+    raise OSError(f"{host}:{start_port}-{int(start_port) + max_tries - 1} aralığında boş port bulunamadı.")
+
+
+def run_studio(host: str = STUDIO_HOST, port: int = STUDIO_PORT, *, auto_fallback: bool = True) -> None:
+    """Uvicorn ile yerel DIOSINT Studio sunucusunu port çakışmasına dayanıklı şekilde başlatır."""
     import uvicorn
 
+    chosen_port = find_available_port(host, port) if auto_fallback else port
+    if chosen_port != port:
+        logger.warning("Port %s dolu olduğu için DIOSINT Studio %s portuna taşındı.", port, chosen_port)
     app_instance = create_studio_app()
-    uvicorn.run(app_instance, host=host, port=port, log_level="info")
+    uvicorn.run(app_instance, host=host, port=chosen_port, log_level="info")

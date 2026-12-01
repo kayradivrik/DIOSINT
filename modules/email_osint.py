@@ -57,7 +57,10 @@ async def check_mx_record(domain: str, client: ResilientHTTPClient = http_client
         return True
     try:
         loop = asyncio.get_running_loop()
-        result = await loop.run_in_executor(None, socket.getaddrinfo, domain, None)
+        result = await asyncio.wait_for(
+            loop.run_in_executor(None, socket.getaddrinfo, domain, None),
+            timeout=5.0,
+        )
         return bool(result)
     except Exception:
         return False

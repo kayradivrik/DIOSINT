@@ -726,21 +726,23 @@ def cmd_pivot(
 @app.command(name="web", help="DIOSINT Studio yerel karanlık-tema Web Dashboard sunucusunu başlat (FastAPI)")
 def cmd_web(
     host: str = typer.Option(STUDIO_HOST, "--host", help="Dinlenecek adres (varsayılan: 127.0.0.1)"),
-    port: int = typer.Option(STUDIO_PORT, "--port", "-p", help="Port numarası (varsayılan: 8080)"),
+    port: int = typer.Option(STUDIO_PORT, "--port", "-p", help="Port numarası (doluysa otomatik boş port seçilir)"),
 ) -> None:
     print_banner()
+    from web.studio_app import find_available_port, run_studio
+
+    actual_port = find_available_port(host, port)
+    port_note = f" [yellow]({port} dolu olduğu için otomatik seçildi)[/yellow]" if actual_port != port else ""
     console.print(
         Panel(
             f"[bold green]DIOSINT Studio v{VERSION} başlatılıyor![/bold green]\n"
-            f"[bold cyan]Adres:[/] http://{host}:{port}\n"
+            f"[bold cyan]Adres:[/] http://{host}:{actual_port}{port_note}\n"
             "[dim]Durdurmak için Ctrl+C tuşlarına basın.[/dim]",
             title="DIOSINT Studio Web Dashboard",
             border_style="#d946ef",
         )
     )
-    from web.studio_app import run_studio
-
-    run_studio(host=host, port=port)
+    run_studio(host=host, port=actual_port, auto_fallback=False)
 
 
 @app.command(name="doctor", help="Sistem sağlığı, bağımlılıklar, SQLite/Cache, YAML kuralları ve API/Tor teşhisi")
@@ -977,4 +979,8 @@ def cmd_clean(
 
 
 if __name__ == "__main__":
-    app()
+    try:
+        app()
+    except KeyboardInterrupt:
+        console.print("\n[yellow]İşlem kullanıcı tarafından iptal edildi.[/yellow]")
+        raise SystemExit(130)

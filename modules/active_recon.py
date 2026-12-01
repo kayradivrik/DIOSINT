@@ -83,12 +83,15 @@ def print_active_warning(target: str) -> None:
     )
 
 
-async def detect_wildcard_dns(domain: str) -> dict[str, Any]:
+async def detect_wildcard_dns(domain: str, timeout: float = 5.0) -> dict[str, Any]:
     """Rastgele olmayan bir alt alan adıyla wildcard (*.domain) DNS yapılandırmasını test eder."""
     probe_host = f"diosint-wc-{uuid.uuid4().hex[:10]}.{domain}"
     loop = asyncio.get_running_loop()
     try:
-        info = await loop.run_in_executor(None, lambda: socket.getaddrinfo(probe_host, None))
+        info = await asyncio.wait_for(
+            loop.run_in_executor(None, lambda: socket.getaddrinfo(probe_host, None)),
+            timeout=timeout,
+        )
         ips = sorted({item[4][0] for item in info})
         return {"wildcard_detected": bool(ips), "wildcard_ips": ips, "probe_host": probe_host}
     except Exception:

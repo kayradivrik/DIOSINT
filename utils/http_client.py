@@ -19,6 +19,7 @@ import asyncio
 import json
 import random
 import time
+import weakref
 from dataclasses import dataclass, field
 from typing import Any, Optional
 from urllib.parse import urlparse
@@ -42,6 +43,7 @@ from utils.proxy_manager import proxy_manager
 
 
 RETRYABLE_STATUS_CODES = {429, 500, 502, 503, 504}
+MAX_CACHE_BODY_CHARS = 2 * 1024 * 1024  # 2M karakter üstü gövdeleri önbelleğe yazma
 
 
 @dataclass
@@ -62,6 +64,15 @@ class HTTPResult:
         if not self.text:
             return None
         return json.loads(self.text)
+
+    def safe_json(self, default: Any = None) -> Any:
+        """Geçersiz/HTML yanıtlarda exception fırlatmadan varsayılan değeri döndürür."""
+        if not self.text:
+            return default
+        try:
+            return json.loads(self.text)
+        except Exception:
+            return default
 
 
 class ResilientHTTPClient:
@@ -87,9 +98,9 @@ class ResilientHTTPClient:
         self.backoff_max = float(backoff_max)
         self._custom_transport = transport
 
-        self._module_semaphores: dict[tuple[int, str], asyncio.Semaphore] = {}
-        self._domain_semaphores: dict[tuple[int, str], asyncio.Semaphore] = {}
-        self._domain_locks: dict[tuple[int, str], asyncio.Lock] = {}
+        self._loop_state: weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, dict[str, Any]] = (
+            weakref.WeakKeyDictionary()
+        )
         self._domain_last_request: dict[str, float] = {}
         self._ua_index = 0
 
@@ -123,33 +134,38 @@ class ResilientHTTPClient:
         self._ua_index += 1
         return ua
 
-    def _get_loop_id(self) -> int:
-        return id(asyncio.get_running_loop())
+    def _get_loop_bucket(self) -> dict[str, Any]:
+        """Aktif event loop'a bağlı izole lock/semaphore havuzu (loop kapanınca GC ile silinir)."""
+        loop = asyncio.get_running_loop()
+        bucket = self._loop_state.get(loop)
+        if bucket is None:
+            bucket = {"mod_sems": {}, "dom_sems": {}, "dom_locks": {}}
+            self._loop_state[loop] = bucket
+        return bucket
 
     def _get_module_semaphore(self, module: str) -> asyncio.Semaphore:
-        key = (self._get_loop_id(), module)
-        if key not in self._module_semaphores:
+        mod_sems = self._get_loop_bucket()["mod_sems"]
+        if module not in mod_sems:
             limit = MODULE_CONCURRENCY.get(module, MODULE_CONCURRENCY["default"])
-            self._module_semaphores[key] = asyncio.Semaphore(limit)
-        return self._module_semaphores[key]
+            mod_sems[module] = asyncio.Semaphore(limit)
+        return mod_sems[module]
 
     def _get_domain_semaphore(self, domain: str) -> asyncio.Semaphore:
-        key = (self._get_loop_id(), domain)
-        if key not in self._domain_semaphores:
-            self._domain_semaphores[key] = asyncio.Semaphore(4)
-        return self._domain_semaphores[key]
+        dom_sems = self._get_loop_bucket()["dom_sems"]
+        if domain not in dom_sems:
+            dom_sems[domain] = asyncio.Semaphore(4)
+        return dom_sems[domain]
 
     async def _throttle_domain(self, domain: str) -> None:
-        loop_id = self._get_loop_id()
-        key = (loop_id, domain)
-        if key not in self._domain_locks:
-            self._domain_locks[key] = asyncio.Lock()
+        dom_locks = self._get_loop_bucket()["dom_locks"]
+        if domain not in dom_locks:
+            dom_locks[domain] = asyncio.Lock()
 
         min_interval = DOMAIN_MIN_INTERVALS.get(domain, DOMAIN_MIN_INTERVALS["default"])
         if min_interval <= 0:
             return
 
-        async with self._domain_locks[key]:
+        async with dom_locks[domain]:
             now = time.monotonic()
             last = self._domain_last_request.get(domain, 0.0)
             wait = min_interval - (now - last)
@@ -269,7 +285,7 @@ class ResilientHTTPClient:
                                 await asyncio.sleep(delay)
                                 continue
 
-                            if can_cache and resp.status_code in cacheable_statuses:
+                            if can_cache and resp.status_code in cacheable_statuses and len(last_text) <= MAX_CACHE_BODY_CHARS:
                                 self.cache.set(
                                     method_upper,
                                     url,

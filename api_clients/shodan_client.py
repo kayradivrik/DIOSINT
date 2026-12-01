@@ -40,7 +40,9 @@ async def search_shodan(
         timeout=DEFAULT_TIMEOUT,
     )
     if res.status_code == 200:
-        data = res.json() or {}
+        data = res.safe_json({}) or {}
+        if not isinstance(data, dict):
+            return {"error": "Shodan geçersiz JSON döndürdü"}
         results = _parse_shodan_results(data, limit)
         _display_shodan_results(query, results, data.get("total", 0))
         return {"query": query, "total": data.get("total", 0), "results": results}
@@ -65,7 +67,7 @@ async def get_host_info(
         timeout=DEFAULT_TIMEOUT,
     )
     if res.status_code == 200:
-        return res.json() or {}
+        return res.safe_json({}) or {}
     return {"error": res.error or f"HTTP {res.status_code}"}
 
 

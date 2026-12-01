@@ -768,6 +768,10 @@ function esc(s) {
   return String(s ?? "").replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
 }
 
+async function safeJson(resp) {
+  try { return await resp.json(); } catch { return {}; }
+}
+
 function confClass(lvl) {
   const u = String(lvl || "MEDIUM").toUpperCase();
   return u === "HIGH" ? "badge-high" : u === "LOW" ? "badge-low" : "badge-med";
@@ -1172,8 +1176,8 @@ async function launchScan() {
         authorized,
       }),
     });
-    const d = await r.json();
-    if (!r.ok) throw new Error(d.detail || "Scan failed");
+    const d = await safeJson(r);
+    if (!r.ok) throw new Error(d.detail || `HTTP ${r.status}`);
     st.textContent = `Saved ${d.scan_id}`;
     await Promise.all([loadHealth(), loadHistory()]);
     await selectScan(d.scan_id);

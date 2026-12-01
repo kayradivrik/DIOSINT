@@ -32,9 +32,11 @@ class ProxyManager:
             return
 
         if Path(PROXY_LIST_FILE).exists():
-            with open(PROXY_LIST_FILE, "r") as f:
+            with open(PROXY_LIST_FILE, "r", encoding="utf-8", errors="ignore") as f:
                 self._proxies = [
-                    line.strip() for line in f if line.strip()
+                    line.strip()
+                    for line in f
+                    if line.strip() and not line.strip().startswith("#")
                 ]
 
     def get_proxy(self) -> Optional[str]:
@@ -52,11 +54,15 @@ class ProxyManager:
         return random.choice(self._proxies)
 
     def build_httpx_transport(self) -> Optional[httpx.AsyncHTTPTransport]:
-        """httpx ile kullanılacak transport objesi."""
+        """httpx ile kullanılacak transport objesi (eksik socksio / hatalı proxy durumunda çökmez)."""
         proxy = self.get_proxy()
-        if proxy:
+        if not proxy:
+            return None
+        try:
             return httpx.AsyncHTTPTransport(proxy=proxy)
-        return None
+        except Exception:
+            # Örn: socksio kurulu değilse veya proxy URL formatı geçersizse doğrudan bağlantıya düş
+            return None
 
     @property
     def active(self) -> bool:

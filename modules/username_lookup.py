@@ -14,6 +14,7 @@ import asyncio
 import sys
 from dataclasses import dataclass, field
 from typing import Any, Optional
+from urllib.parse import quote
 
 from rich.progress import BarColumn, Progress, SpinnerColumn, TaskProgressColumn, TextColumn, TimeElapsedColumn
 from rich.table import Table
@@ -103,7 +104,8 @@ async def _check_platform(
     client: ResilientHTTPClient = http_client,
 ) -> PlatformResult:
     """Tek bir platformu kısmi hata toleranslı olarak kontrol eder."""
-    url = info["url"].format(username=username)
+    safe_user = quote(username.strip(), safe="._-@")
+    url = info["url"].replace("{username}", safe_user)
     category = info.get("cat", "Genel")
     not_found_phrases = [p.lower() for p in info.get("not_found_phrases", [])] + [
         "user not found",

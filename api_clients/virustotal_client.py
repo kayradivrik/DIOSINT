@@ -33,7 +33,10 @@ async def analyze_url(
 
     res = await client.get(f"{VT_BASE}/urls/{url_id}", headers=headers, module="web_recon", timeout=DEFAULT_TIMEOUT)
     if res.status_code == 200:
-        result = _parse_vt_result(res.json() or {}, url, "url")
+        payload = res.safe_json({})
+        if not isinstance(payload, dict):
+            return {"error": "VirusTotal geçersiz JSON yanıtı döndürdü"}
+        result = _parse_vt_result(payload, url, "url")
         _display_vt_results(result)
         return result
     if res.status_code == 404:
@@ -70,7 +73,10 @@ async def analyze_domain(
     headers = {"x-apikey": VIRUSTOTAL_API_KEY, "Accept": "application/json"}
     res = await client.get(f"{VT_BASE}/domains/{domain}", headers=headers, module="web_recon", timeout=DEFAULT_TIMEOUT)
     if res.status_code == 200:
-        result = _parse_vt_result(res.json() or {}, domain, "domain")
+        payload = res.safe_json({})
+        if not isinstance(payload, dict):
+            return {"error": "VirusTotal geçersiz JSON yanıtı döndürdü"}
+        result = _parse_vt_result(payload, domain, "domain")
         _display_vt_results(result)
         return result
     return {"error": res.error or f"HTTP {res.status_code}"}
