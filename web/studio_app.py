@@ -8,6 +8,7 @@ grafiği, görsel --diff ve tek tıkla STIX/MISP/GraphML dışa aktarım arayüz
 
 from __future__ import annotations
 
+import asyncio
 import json
 import socket
 import tempfile
@@ -282,17 +283,20 @@ def create_studio_app(
 
         try:
             if mod == "full_recon":
-                session, steps = await run_full_target_recon(tgt)
+                session, steps = await asyncio.wait_for(run_full_target_recon(tgt), timeout=90.0)
                 prev = active_db.get_latest_scan(tgt, module=session.module)
                 active_db.save_scan(session)
                 diff_data = compare_scans(prev, session).to_dict() if prev else None
                 return {"scan_id": session.scan_id, "summary": session.summary, "steps": steps, "diff": diff_data}
 
             if req.pivot:
-                piv = await run_pivot_pipeline(mod, tgt, max_depth=req.max_depth)
+                piv = await asyncio.wait_for(
+                    run_pivot_pipeline(mod, tgt, max_depth=req.max_depth),
+                    timeout=90.0,
+                )
                 session = piv.session
             else:
-                raw = await _execute_module(mod, tgt, authorized=req.authorized)
+                raw = await asyncio.wait_for(_execute_module(mod, tgt, authorized=req.authorized), timeout=60.0)
                 session = build_scan_session(mod, tgt, raw)
 
             prev = active_db.get_latest_scan(tgt, module=session.module)
@@ -305,6 +309,8 @@ def create_studio_app(
                 "summary": session.summary,
                 "diff": diff_data,
             }
+        except asyncio.TimeoutError as exc:
+            raise HTTPException(status_code=504, detail="Tarama zaman aşımına uğradı (timeout).") from exc
         except PermissionError as exc:
             raise HTTPException(status_code=403, detail=str(exc)) from exc
         except ValueError as exc:

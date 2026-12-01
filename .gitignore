@@ -45,6 +45,7 @@ desktop.ini
 # Logs & Temporary Files
 logs/
 *.log
+*.spec
 *.egg-info/
 build/
 dist/

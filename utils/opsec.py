@@ -141,7 +141,11 @@ class OPSECController:
         return self.status_dict()
 
     def disable(self) -> dict[str, Any]:
+        from config import CACHE_ENABLED
+        from utils.http_client import configure_http_client
+
         self.anonymous_mode = False
+        configure_http_client(use_cache=CACHE_ENABLED)
         return self.status_dict()
 
     def sanitize_headers(self, headers: dict[str, str]) -> dict[str, str]:

@@ -200,6 +200,7 @@ async def run_cyber_case(
     birleştirir.
     """
     active_runners = runners if runners is not None else _default_case_runners()
+    max_pivot_depth = max(0, min(3, int(max_pivot_depth)))
     root_label = seeds.subject_name or seeds.case_name
     master = ScanSession(
         target=root_label,
@@ -255,14 +256,17 @@ async def run_cyber_case(
     for mod, tgt, seed_type in jobs:
         try:
             if mod in ("username", "email", "subdomains", "ip", "exif") and max_pivot_depth > 0:
-                piv = await run_pivot_pipeline(mod, tgt, max_depth=max_pivot_depth, runners=active_runners)
+                piv = await asyncio.wait_for(
+                    run_pivot_pipeline(mod, tgt, max_depth=max_pivot_depth, runners=active_runners),
+                    timeout=45.0,
+                )
                 sub_session = piv.session
                 raw_outputs[f"{mod}:{tgt}"] = piv.to_dict()
             else:
                 fn = active_runners.get(mod)
                 if fn is None:
                     continue
-                out = await fn(tgt)
+                out = await asyncio.wait_for(fn(tgt), timeout=30.0)
                 sub_session = build_scan_session(mod, tgt, out)
                 raw_outputs[f"{mod}:{tgt}"] = out
 
