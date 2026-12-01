@@ -78,21 +78,51 @@ BANNER = rf"""
 def main_callback(
     verbose: bool = typer.Option(False, "--verbose", "-v", help="Ayrıntılı debug/audit loglarını aç"),
     raw_json: bool = typer.Option(False, "--raw-json", help="Yalnızca saf JSON çıktısı üret (jq/pipeline uyumlu)"),
+    lang: Optional[str] = typer.Option(None, "--lang", help="Arayüz dili: tr | en"),
+    anon: bool = typer.Option(False, "--anon", help="Fail-Closed Anonim Mod (Tor socks5h:// zorunlu, sıfır disk önbelleği/log)"),
+    tor_proxy: Optional[str] = typer.Option(None, "--tor-proxy", help="Özel Tor SOCKS5h proxy adresi (varsayılan: socks5h://127.0.0.1:9050)"),
 ) -> None:
+    from utils.i18n import load_saved_language, set_language
+    from utils.opsec import AnonymousModeError, opsec
+
+    if lang:
+        try:
+            set_language(lang, persist=False)
+        except ValueError as exc:
+            console.print(f"[red]{exc}[/red]")
+            raise typer.Exit(2)
+    else:
+        load_saved_language()
+
     RUNTIME_STATE["verbose"] = verbose
     RUNTIME_STATE["raw_json"] = raw_json
     configure_logging(verbose=verbose, quiet=raw_json)
     console.quiet = raw_json
 
+    if anon:
+        try:
+            opsec.enable(proxy_url=tor_proxy, verify_tor=True, ephemeral=True)
+        except AnonymousModeError as exc:
+            console.print(f"[bold red]{exc}[/bold red]")
+            raise typer.Exit(1)
+
 
 def print_banner() -> None:
     if RUNTIME_STATE["raw_json"]:
         return
-    console.print(BANNER)
+    from utils.i18n import get_language, t
+    from utils.opsec import opsec
     from utils.proxy_manager import proxy_manager
 
-    cache_state = "Kapalı" if not response_cache.enabled else f"Aktif (TTL: {response_cache.default_ttl}s)"
-    console.print(f"[dim]Proxy: {proxy_manager.status()}  |  Önbellek: {cache_state}[/dim]\n")
+    console.print(BANNER)
+    if get_language() == "en":
+        console.print(f"[dim red]{t('disclaimer_1')}[/dim red]")
+        console.print(f"[dim red]{t('disclaimer_2')}[/dim red]")
+    cache_state = "Off" if not response_cache.enabled else f"On (TTL: {response_cache.default_ttl}s)"
+    opsec_lbl = f"[bold yellow]{opsec.status_label()}[/bold yellow]" if opsec.anonymous_mode else opsec.status_label()
+    console.print(
+        f"[dim]Proxy: {proxy_manager.status()}  |  Cache: {cache_state}  |  OPSEC:[/dim] {opsec_lbl}  [dim]|  Lang: {get_language().upper()}[/dim]\n"
+    )
 
 
 def _emit_raw_json(payload: Any) -> None:
@@ -743,6 +773,81 @@ def cmd_web(
         )
     )
     run_studio(host=host, port=actual_port, auto_fallback=False)
+
+
+@app.command(name="demo", help="Tek komutluk 100% çevrimdışı demo (geçmiş, grafik, --diff, Evidence Ledger, STIX/MISP/GraphML)")
+def cmd_demo(
+    no_files: bool = typer.Option(False, "--no-files", help="reports/ altına örnek dosya yazmadan yalnızca SQLite ve ekranda göster"),
+) -> None:
+    print_banner()
+    from core.demo_engine import run_offline_demo
+
+    res = run_offline_demo(export_files=not no_files, display=not RUNTIME_STATE["raw_json"])
+    _emit_raw_json(res)
+
+
+@app.command(name="case", help="Cyber Security Mode: Bildiğiniz tüm bilgileri sırayla girin (bilinmeyenleri Enter ile geçin) ve korelasyon kurun")
+def cmd_case(
+    max_depth: int = typer.Option(1, "--max-depth", help="Vaka içi otomatik pivot derinliği (0-3)"),
+    output: str = typer.Option("json", "--output", "-o", help="json | csv | both | none"),
+    export: Optional[str] = typer.Option("stix,misp,graphml", "--export", "-e", help="stix | misp | graphml"),
+    no_cache: bool = typer.Option(False, "--no-cache", help="Önbelleği devre dışı bırak"),
+) -> None:
+    _apply_runtime_cache(no_cache, None)
+    print_banner()
+    from core.case_wizard import collect_case_seeds_interactive, display_case_dossier, run_cyber_case
+    from utils.i18n import t
+
+    seeds = collect_case_seeds_interactive()
+    if not seeds.has_any_seed():
+        console.print(f"[yellow]{t('case_no_input')}[/yellow]")
+        raise typer.Exit(0)
+
+    session, meta = asyncio.run(run_cyber_case(seeds, max_pivot_depth=max_depth))
+    display_case_dossier(session, meta)
+    _finalize_scan(
+        module_name=session.module,
+        target=session.target,
+        raw_data=session.raw_result,
+        output=output,
+        export=export,
+        precomputed_session=session,
+    )
+
+
+@app.command(name="anon", help="Fail-Closed Anonim Mod (Tor socks5h://) durumunu ve ağ katmanı OPSEC denetimini göster")
+def cmd_anon(
+    verify_exit: bool = typer.Option(False, "--verify-exit", help="Tor çıkış IP adresini check.torproject.org üzerinden doğrula"),
+) -> None:
+    print_banner()
+    from utils.opsec import check_tor_proxy_ready, opsec
+
+    tor_ok, tor_msg = check_tor_proxy_ready()
+    info = opsec.status_dict()
+    info["tor_service_check"] = {"ok": tor_ok, "message": tor_msg}
+
+    if verify_exit and tor_ok:
+        from utils.http_client import http_client
+        opsec.enable(verify_tor=True, ephemeral=True)
+        res = asyncio.run(http_client.get("https://check.torproject.org/api/ip", module="default", timeout=12.0))
+        info["tor_exit_check"] = res.safe_json({"raw": res.text[:200]}) if res.ok else {"error": res.error}
+
+    if RUNTIME_STATE["raw_json"]:
+        _emit_raw_json(info)
+        return
+
+    console.print(
+        Panel(
+            f"[bold cyan]Anonim Mod Durumu:[/] {opsec.status_label()}\n"
+            f"[bold cyan]Tor SOCKS5h (127.0.0.1:9050):[/] {'[green]' + tor_msg + '[/green]' if tor_ok else '[red]' + tor_msg + '[/red]'}\n"
+            f"[bold cyan]Fail-Closed Koruması:[/] Aktif (Tor kapalıysa gerçek IP ASLA sızdırılmaz)\n"
+            f"[bold cyan]DNS & Aktif Tarama Koruması:[/] Yerel ISS DNS ve doğrudan TCP soketleri kilitlenir\n\n"
+            f"[dim]{info['mac_layer_note']}[/dim]\n\n"
+            "[bold white]Kullanım:[/] [cyan]python main.py --anon subdomains -t example.com[/cyan]",
+            title="DIOSINT OPSEC / Anonim Mod Denetimi",
+            border_style="yellow" if not tor_ok else "green",
+        )
+    )
 
 
 @app.command(name="doctor", help="Sistem sağlığı, bağımlılıklar, SQLite/Cache, YAML kuralları ve API/Tor teşhisi")

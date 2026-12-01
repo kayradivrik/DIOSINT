@@ -185,16 +185,29 @@ class ResilientHTTPClient:
         return min(self.backoff_max, exp_delay + jitter)
 
     def _build_client_kwargs(self, follow_redirects: bool = True) -> dict[str, Any]:
+        from utils.opsec import AnonymousModeError, opsec
+
         kwargs: dict[str, Any] = {
             "follow_redirects": follow_redirects,
             "timeout": self.timeout,
         }
         if self._custom_transport is not None:
             kwargs["transport"] = self._custom_transport
-        else:
-            transport = proxy_manager.build_httpx_transport()
-            if transport is not None:
-                kwargs["transport"] = transport
+            return kwargs
+
+        # Fail-Closed Anonim Mod: Tor socks5h:// kurulamazsa ASLA doğrudan internete çıkma!
+        if opsec.anonymous_mode:
+            try:
+                kwargs["transport"] = httpx.AsyncHTTPTransport(proxy=opsec.tor_proxy_url)
+                return kwargs
+            except Exception as exc:
+                raise AnonymousModeError(
+                    f"OPSEC FAIL-CLOSED: Tor transport ({opsec.tor_proxy_url}) başlatılamadı: {exc}"
+                ) from exc
+
+        transport = proxy_manager.build_httpx_transport()
+        if transport is not None:
+            kwargs["transport"] = transport
         return kwargs
 
     async def request(
@@ -219,8 +232,12 @@ class ResilientHTTPClient:
         Dayanıklı HTTP isteği gönderir; önbellek, rate-limit, backoff ve
         kısmi hata toleransını otomatik yönetir.
         """
+        from utils.opsec import AnonymousModeError, opsec
+
         method_upper = method.upper()
-        effective_use_cache = self.use_cache if use_cache is None else use_cache
+        effective_use_cache = False if (opsec.anonymous_mode and opsec.ephemeral_no_disk) else (
+            self.use_cache if use_cache is None else use_cache
+        )
         effective_ttl = self.cache_ttl if cache_ttl is None else cache_ttl
         effective_timeout = self.timeout if timeout is None else float(timeout)
 
@@ -246,10 +263,12 @@ class ResilientHTTPClient:
         dom_sem = self._get_domain_semaphore(domain or "local")
 
         req_headers = dict(DEFAULT_HEADERS)
-        if rotate_ua:
+        if rotate_ua or opsec.anonymous_mode:
             req_headers["User-Agent"] = self.next_user_agent()
         if headers:
             req_headers.update(headers)
+        if opsec.anonymous_mode:
+            req_headers = opsec.sanitize_headers(req_headers)
 
         last_error: Optional[str] = None
         last_status: Optional[int] = None
@@ -260,7 +279,10 @@ class ResilientHTTPClient:
         async with mod_sem:
             async with dom_sem:
                 owns_client = client is None
-                active_client = client or httpx.AsyncClient(**self._build_client_kwargs(follow_redirects))
+                try:
+                    active_client = client or httpx.AsyncClient(**self._build_client_kwargs(follow_redirects))
+                except AnonymousModeError as exc:
+                    return HTTPResult(ok=False, url=url, error=str(exc), attempts=0)
                 try:
                     for attempt in range(1, self.max_retries + 1):
                         await self._throttle_domain(domain or "local")

@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 from config import DB_PATH
-from core.models import ConfidenceLevel, ConfidenceScore, Edge, Entity, Finding, ScanSession
+from core.models import ConfidenceLevel, ConfidenceScore, Edge, Entity, EvidenceRecord, Finding, ScanSession
 
 
 class DiosintDatabase:
@@ -66,6 +66,7 @@ class DiosintDatabase:
                         confidence_score REAL NOT NULL DEFAULT 0.6,
                         confidence_reason TEXT NOT NULL DEFAULT '',
                         source TEXT NOT NULL DEFAULT 'diosint',
+                        evidence_json TEXT NOT NULL DEFAULT '[]',
                         FOREIGN KEY (scan_id) REFERENCES scans(scan_id) ON DELETE CASCADE
                     );
 
@@ -81,6 +82,7 @@ class DiosintDatabase:
                         confidence_reason TEXT NOT NULL DEFAULT '',
                         source TEXT NOT NULL DEFAULT 'diosint',
                         details_json TEXT NOT NULL DEFAULT '{}',
+                        evidence_json TEXT NOT NULL DEFAULT '[]',
                         FOREIGN KEY (scan_id) REFERENCES scans(scan_id) ON DELETE CASCADE
                     );
 
@@ -97,6 +99,7 @@ class DiosintDatabase:
                         confidence_reason TEXT NOT NULL DEFAULT '',
                         source TEXT NOT NULL DEFAULT 'diosint',
                         attributes_json TEXT NOT NULL DEFAULT '{}',
+                        evidence_json TEXT NOT NULL DEFAULT '[]',
                         FOREIGN KEY (scan_id) REFERENCES scans(scan_id) ON DELETE CASCADE
                     );
 
@@ -110,6 +113,11 @@ class DiosintDatabase:
                         ON edges (scan_id, edge_type);
                     """
                 )
+                # Mevcut eski SQLite veritabanları için güvenli evidence_json migrasyonu
+                for tbl in ("entities", "findings", "edges"):
+                    cols = {r[1] for r in conn.execute(f"PRAGMA table_info({tbl})").fetchall()}
+                    if "evidence_json" not in cols:
+                        conn.execute(f"ALTER TABLE {tbl} ADD COLUMN evidence_json TEXT NOT NULL DEFAULT '[]'")
 
     def save_scan(self, session: ScanSession) -> str:
         """ScanSession ve tüm alt varlık/bulgu/kenar kayıtlarını atomik olarak saklar."""
@@ -145,8 +153,8 @@ class DiosintDatabase:
                         """
                         INSERT INTO entities
                         (scan_id, entity_type, value, normalized_value, attributes_json,
-                         confidence_level, confidence_score, confidence_reason, source)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                         confidence_level, confidence_score, confidence_reason, source, evidence_json)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                         """,
                         [
                             (
@@ -159,6 +167,7 @@ class DiosintDatabase:
                                 float(e.confidence.score),
                                 e.confidence.reason,
                                 e.source,
+                                json.dumps([ev.to_dict() for ev in e.evidence], ensure_ascii=False, default=str),
                             )
                             for e in session.entities
                         ],
@@ -169,8 +178,8 @@ class DiosintDatabase:
                         """
                         INSERT INTO findings
                         (scan_id, category, key, value_json, severity,
-                         confidence_level, confidence_score, confidence_reason, source, details_json)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                         confidence_level, confidence_score, confidence_reason, source, details_json, evidence_json)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                         """,
                         [
                             (
@@ -184,6 +193,7 @@ class DiosintDatabase:
                                 f.confidence.reason,
                                 f.source,
                                 json.dumps(f.details, ensure_ascii=False, default=str),
+                                json.dumps([ev.to_dict() for ev in f.evidence], ensure_ascii=False, default=str),
                             )
                             for f in session.findings
                         ],
@@ -194,8 +204,8 @@ class DiosintDatabase:
                         """
                         INSERT INTO edges
                         (scan_id, source_type, source_value, target_type, target_value, edge_type,
-                         confidence_level, confidence_score, confidence_reason, source, attributes_json)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                         confidence_level, confidence_score, confidence_reason, source, attributes_json, evidence_json)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                         """,
                         [
                             (
@@ -210,6 +220,7 @@ class DiosintDatabase:
                                 edge.confidence.reason,
                                 edge.source,
                                 json.dumps(edge.attributes, ensure_ascii=False, default=str),
+                                json.dumps([ev.to_dict() for ev in edge.evidence], ensure_ascii=False, default=str),
                             )
                             for edge in session.edges
                         ],
@@ -235,6 +246,10 @@ class DiosintDatabase:
                     reason=r["confidence_reason"],
                 ),
                 source=r["source"],
+                evidence=[
+                    EvidenceRecord.from_dict(ev)
+                    for ev in json.loads(r["evidence_json"] if "evidence_json" in r.keys() else "[]")
+                ],
             )
             for r in ent_rows
         ]
@@ -255,6 +270,10 @@ class DiosintDatabase:
                 ),
                 source=r["source"],
                 details=json.loads(r["details_json"] or "{}"),
+                evidence=[
+                    EvidenceRecord.from_dict(ev)
+                    for ev in json.loads(r["evidence_json"] if "evidence_json" in r.keys() else "[]")
+                ],
             )
             for r in fnd_rows
         ]
@@ -276,6 +295,10 @@ class DiosintDatabase:
                 ),
                 source=r["source"],
                 attributes=json.loads(r["attributes_json"] or "{}"),
+                evidence=[
+                    EvidenceRecord.from_dict(ev)
+                    for ev in json.loads(r["evidence_json"] if "evidence_json" in r.keys() else "[]")
+                ],
             )
             for r in edge_rows
         ]

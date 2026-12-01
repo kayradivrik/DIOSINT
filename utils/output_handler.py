@@ -238,6 +238,37 @@ def generate_html_report(
         else ""
     )
 
+    # Kanıt İzi (Evidence Ledger) bölümü
+    ledger_items = session.evidence_ledger() if (session is not None and hasattr(session, "evidence_ledger")) else []
+    evidence_section = ""
+    if ledger_items:
+        ev_rows = []
+        for ev in ledger_items[:120]:
+            raw_preview = json.dumps(ev.get("raw_data"), ensure_ascii=False, default=str)[:220]
+            ev_rows.append(
+                f'<tr data-search="{_esc((str(ev.get("subject")) + " " + str(ev.get("source")) + " " + str(ev.get("method")) + " " + raw_preview).lower())}">'
+                f'<td><span class="type-tag">{_esc(str(ev.get("subject_kind", "")).upper())}</span></td>'
+                f'<td class="mono">{_esc(ev.get("subject"))}</td>'
+                f'<td>{_esc(ev.get("source"))}<div class="muted">{_esc(ev.get("method"))}</div></td>'
+                f'<td class="mono muted">{_esc(str(ev.get("collected_at", ""))[:19])}</td>'
+                f'<td class="mono">{_esc(raw_preview)}<div class="muted">{_esc(ev.get("confidence_reason"))}</div></td>'
+                "</tr>"
+            )
+        evidence_section = f"""
+        <section class="section">
+            <div class="section-head">
+                <h2>Kanıt İzi / Evidence Ledger ({len(ledger_items)} kayıt)</h2>
+                <input id="evFilter" class="search-box" type="search" placeholder="Kanıt, kaynak, DNS veya yöntem ara..." oninput="filterTable('evFilter','evTable')" />
+            </div>
+            <div class="table-wrap">
+                <table id="evTable">
+                    <thead><tr><th>Tür</th><th>Konu</th><th>Kaynak &amp; Yöntem</th><th>Zaman (UTC)</th><th>Ham Kanıt &amp; Güven Gerekçesi</th></tr></thead>
+                    <tbody>{"".join(ev_rows)}</tbody>
+                </table>
+            </div>
+        </section>
+        """
+
     return f"""<!DOCTYPE html>
 <html lang="tr">
 <head>
@@ -428,6 +459,7 @@ def generate_html_report(
         {entities_section}
         {findings_section}
         {edges_section}
+        {evidence_section}
 
         <details {'open' if not (entities or findings) else ''}>
             <summary>Ham İstihbarat Verisi (JSON)</summary>

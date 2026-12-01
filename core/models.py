@@ -1,10 +1,9 @@
 """
-core/models.py — Normalize Edilmiş OSINT Veri Modelleri
-=======================================================
-Tüm modüllerin ürettiği bulguları, varlıkları, ilişkileri ve tarama
-oturumlarını standart bir şemada temsil eder. SQLite kalıcı katmanı,
---diff karşılaştırma motoru, --pivot korelasyonu, NetworkX grafiği ve
-STIX 2.1 / MISP / GraphML dışa aktarıcıları bu modelleri kullanır.
+core/models.py — Normalize Edilmiş OSINT Veri Modelleri + Evidence Ledger (v4.2)
+================================================================================
+Tüm modüllerin ürettiği bulguları, varlıkları, ilişkileri, Kanıt İzini
+(EvidenceRecord / Evidence Ledger) ve tarama oturumlarını standart şemada
+temsil eder.
 """
 
 from __future__ import annotations
@@ -56,6 +55,46 @@ class ConfidenceScore:
 
 
 @dataclass
+class EvidenceRecord:
+    """
+    Evidence Ledger (Kanıt İzi) kaydı:
+    Bir varlığın, bulgunun veya grafik kenarının hangi kaynaktan, hangi yöntemle,
+    ne zaman, hangi ham veriye ve güven gerekçesine dayanarak üretildiğini belgeler.
+    """
+
+    source: str
+    method: str
+    raw_data: Any
+    confidence_reason: str = ""
+    query_target: str = ""
+    collected_at: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+    evidence_id: str = field(default_factory=lambda: f"ev_{uuid.uuid4().hex[:10]}")
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "evidence_id": self.evidence_id,
+            "source": self.source,
+            "method": self.method,
+            "query_target": self.query_target,
+            "collected_at": self.collected_at,
+            "raw_data": self.raw_data,
+            "confidence_reason": self.confidence_reason,
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> "EvidenceRecord":
+        return cls(
+            evidence_id=str(data.get("evidence_id") or f"ev_{uuid.uuid4().hex[:10]}"),
+            source=str(data.get("source", "diosint")),
+            method=str(data.get("method", "passive_lookup")),
+            query_target=str(data.get("query_target", "")),
+            collected_at=str(data.get("collected_at") or datetime.now(timezone.utc).isoformat()),
+            raw_data=data.get("raw_data"),
+            confidence_reason=str(data.get("confidence_reason", "")),
+        )
+
+
+@dataclass
 class Entity:
     """Tarama sırasında çıkarılan normalize edilmiş varlık (domain, ip, email, vb.)."""
 
@@ -65,6 +104,7 @@ class Entity:
     attributes: dict[str, Any] = field(default_factory=dict)
     confidence: ConfidenceScore = field(default_factory=ConfidenceScore)
     source: str = "diosint"
+    evidence: list[EvidenceRecord] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         self.entity_type = self.entity_type.strip().lower()
@@ -84,6 +124,7 @@ class Entity:
             "attributes": self.attributes,
             "confidence": self.confidence.to_dict(),
             "source": self.source,
+            "evidence": [ev.to_dict() for ev in self.evidence],
         }
 
     @classmethod
@@ -95,6 +136,7 @@ class Entity:
             attributes=dict(data.get("attributes") or {}),
             confidence=ConfidenceScore.from_dict(data.get("confidence")),
             source=data.get("source", "diosint"),
+            evidence=[EvidenceRecord.from_dict(ev) for ev in (data.get("evidence") or [])],
         )
 
 
@@ -105,10 +147,11 @@ class Finding:
     category: str
     key: str
     value: Any
-    severity: str = "info"  # info | low | medium | high | critical
+    severity: str = "info"
     confidence: ConfidenceScore = field(default_factory=ConfidenceScore)
     source: str = "diosint"
     details: dict[str, Any] = field(default_factory=dict)
+    evidence: list[EvidenceRecord] = field(default_factory=list)
 
     @property
     def identity_key(self) -> tuple[str, str]:
@@ -123,6 +166,7 @@ class Finding:
             "confidence": self.confidence.to_dict(),
             "source": self.source,
             "details": self.details,
+            "evidence": [ev.to_dict() for ev in self.evidence],
         }
 
     @classmethod
@@ -135,12 +179,13 @@ class Finding:
             confidence=ConfidenceScore.from_dict(data.get("confidence")),
             source=data.get("source", "diosint"),
             details=dict(data.get("details") or {}),
+            evidence=[EvidenceRecord.from_dict(ev) for ev in (data.get("evidence") or [])],
         )
 
 
 @dataclass
 class Edge:
-    """İki varlık arasındaki yönlü/anlamlı ilişki (grafik kenarı)."""
+    """İki varlık arasındaki yönlü/anlamlı ilişki (grafik kenarı + kanıt izi)."""
 
     source_type: str
     source_value: str
@@ -150,6 +195,7 @@ class Edge:
     confidence: ConfidenceScore = field(default_factory=ConfidenceScore)
     source: str = "diosint"
     attributes: dict[str, Any] = field(default_factory=dict)
+    evidence: list[EvidenceRecord] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         self.source_type = self.source_type.strip().lower()
@@ -178,6 +224,7 @@ class Edge:
             "confidence": self.confidence.to_dict(),
             "source": self.source,
             "attributes": self.attributes,
+            "evidence": [ev.to_dict() for ev in self.evidence],
         }
 
     @classmethod
@@ -191,6 +238,7 @@ class Edge:
             confidence=ConfidenceScore.from_dict(data.get("confidence")),
             source=data.get("source", "diosint"),
             attributes=dict(data.get("attributes") or {}),
+            evidence=[EvidenceRecord.from_dict(ev) for ev in (data.get("evidence") or [])],
         )
 
 
@@ -202,7 +250,7 @@ def new_scan_id() -> str:
 
 @dataclass
 class ScanSession:
-    """Tek bir (veya pivot zincirli) tarama oturumunun tam kaydı."""
+    """Tek bir (veya pivot/vaka zincirli) tarama oturumunun tam kaydı."""
 
     target: str
     target_type: str
@@ -217,38 +265,72 @@ class ScanSession:
     edges: list[Edge] = field(default_factory=list)
 
     def add_entity(self, entity: Entity) -> None:
-        """Varlığı tekilleştirerek oturuma ekler (daha yüksek güven skoru korunur)."""
+        """Varlığı ve kanıt izlerini tekilleştirerek oturuma ekler."""
         for idx, existing in enumerate(self.entities):
             if existing.identity_key == entity.identity_key:
                 merged_attrs = {**existing.attributes, **entity.attributes}
+                merged_ev = existing.evidence + [
+                    ev for ev in entity.evidence if ev.evidence_id not in {x.evidence_id for x in existing.evidence}
+                ]
                 if entity.confidence.score >= existing.confidence.score:
                     entity.attributes = merged_attrs
+                    entity.evidence = merged_ev
                     self.entities[idx] = entity
                 else:
                     existing.attributes = merged_attrs
+                    existing.evidence = merged_ev
                 return
         self.entities.append(entity)
 
     def add_finding(self, finding: Finding) -> None:
-        """Bulguyu tekilleştirerek ekler."""
+        """Bulguyu ve kanıt izini tekilleştirerek ekler."""
         for idx, existing in enumerate(self.findings):
             if existing.identity_key == finding.identity_key and existing.source == finding.source:
+                merged_ev = existing.evidence + [
+                    ev for ev in finding.evidence if ev.evidence_id not in {x.evidence_id for x in existing.evidence}
+                ]
+                finding.evidence = merged_ev
                 self.findings[idx] = finding
                 return
         self.findings.append(finding)
 
     def add_edge(self, edge: Edge) -> None:
-        """İlişki kenarını tekilleştirerek ekler."""
+        """İlişki kenarını ve kanıt izini tekilleştirerek ekler."""
         for idx, existing in enumerate(self.edges):
             if existing.identity_key == edge.identity_key:
                 merged_attrs = {**existing.attributes, **edge.attributes}
+                merged_ev = existing.evidence + [
+                    ev for ev in edge.evidence if ev.evidence_id not in {x.evidence_id for x in existing.evidence}
+                ]
                 if edge.confidence.score >= existing.confidence.score:
                     edge.attributes = merged_attrs
+                    edge.evidence = merged_ev
                     self.edges[idx] = edge
                 else:
                     existing.attributes = merged_attrs
+                    existing.evidence = merged_ev
                 return
         self.edges.append(edge)
+
+    def evidence_ledger(self) -> list[dict[str, Any]]:
+        """Oturumdaki tüm varlık, bulgu ve kenarlardan birleşik Evidence Ledger listesi üretir."""
+        ledger: list[dict[str, Any]] = []
+        for ent in self.entities:
+            for ev in ent.evidence:
+                ledger.append({"subject_kind": "entity", "subject": f"{ent.entity_type}:{ent.value}", **ev.to_dict()})
+        for fnd in self.findings:
+            for ev in fnd.evidence:
+                ledger.append({"subject_kind": "finding", "subject": f"{fnd.category}:{fnd.key}", **ev.to_dict()})
+        for edge in self.edges:
+            for ev in edge.evidence:
+                ledger.append(
+                    {
+                        "subject_kind": "edge",
+                        "subject": f"{edge.source_value} -[{edge.edge_type}]-> {edge.target_value}",
+                        **ev.to_dict(),
+                    }
+                )
+        return ledger
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -262,6 +344,7 @@ class ScanSession:
             "entities": [e.to_dict() for e in self.entities],
             "findings": [f.to_dict() for f in self.findings],
             "edges": [edge.to_dict() for edge in self.edges],
+            "evidence_ledger": self.evidence_ledger(),
             "raw_result": self.raw_result,
         }
 

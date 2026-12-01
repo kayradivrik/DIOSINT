@@ -11,7 +11,7 @@ from __future__ import annotations
 from typing import Any
 
 from core.confidence import evaluate_confidence
-from core.models import ConfidenceScore, Edge, Entity, Finding, ScanSession
+from core.models import ConfidenceScore, Edge, Entity, EvidenceRecord, Finding, ScanSession
 from utils.validators import infer_target_type, is_valid_ip, sanitize_domain
 
 
@@ -69,12 +69,112 @@ def build_scan_session(
     else:
         _normalize_generic(session, raw_result)
 
+    _populate_evidence_ledger(session)
+
     session.summary = {
         "entities_count": len(session.entities),
         "findings_count": len(session.findings),
         "edges_count": len(session.edges),
+        "evidence_count": len(session.evidence_ledger()),
     }
     return session
+
+
+def _populate_evidence_ledger(session: ScanSession) -> None:
+    """
+    Oturumdaki her varlık, bulgu ve ilişki kenarı için eksik olan
+    EvidenceRecord (Kanıt İzi) kayıtlarını ham kaynak verisiyle doldurur.
+    """
+    method_by_module = {
+        "username": "http_profile_probe + github_public_api",
+        "subdomains": "passive_ct_otx_wayback_hackertarget + dns_doh",
+        "web_recon": "passive_http_tls_dns_doh_inspection",
+        "ip": "https_geolocation_ipwhois + ptr_dns + rdap_ip",
+        "email": "rfc5322 + dns_doh_mx + hibp_api + service_existence",
+        "rdap": "rdap_json_registry_query",
+        "exif": "embedded_exif_and_ooxml_pdf_metadata",
+        "geoint": "osm_nominatim_reverse_geocode",
+        "darkweb": "ahmia_onion_passive_index",
+        "phone": "e164_prefix_and_carrier_table",
+        "active_recon": "authorized_active_http_tcp_tls_probe",
+    }
+    default_method = method_by_module.get(session.module.split(":")[0], f"module:{session.module}")
+
+    # Web Recon'da SPF/DMARC/MX kayıtları için açık DNS TXT kanıt bulguları ekle
+    if session.module in ("web_recon", "scrape", "scraper") and isinstance(session.raw_result, dict):
+        dns_sec = session.raw_result.get("dns_security") or {}
+        dom = session.raw_result.get("domain") or session.target
+        for rec_key, label, dns_type in (
+            ("spf", "SPF", "TXT"),
+            ("dmarc", "DMARC", "TXT (_dmarc)"),
+            ("mx", "MX", "MX"),
+        ):
+            val = dns_sec.get(rec_key)
+            if val and val != "Yok":
+                conf = evaluate_confidence("dns_direct", reason=f"Google DoH {dns_type} DNS yanıtından doğrulandı")
+                ev = EvidenceRecord(
+                    source="dns.google (DoH)",
+                    method=f"dns_doh_{rec_key}",
+                    query_target=f"_dmarc.{dom}" if rec_key == "dmarc" else dom,
+                    collected_at=session.timestamp,
+                    raw_data={"record_type": dns_type, "answer": val},
+                    confidence_reason=conf.reason,
+                )
+                session.add_finding(
+                    Finding(
+                        category="dns_security",
+                        key=f"{dom}:{label}",
+                        value=val,
+                        severity="info",
+                        confidence=conf,
+                        source="dns_doh",
+                        evidence=[ev],
+                    )
+                )
+
+    for ent in session.entities:
+        if not ent.evidence:
+            ent.evidence.append(
+                EvidenceRecord(
+                    source=ent.source,
+                    method=default_method,
+                    query_target=session.target,
+                    collected_at=session.timestamp,
+                    raw_data={"entity_type": ent.entity_type, "value": ent.value, "attributes": ent.attributes},
+                    confidence_reason=ent.confidence.reason,
+                )
+            )
+
+    for fnd in session.findings:
+        if not fnd.evidence:
+            fnd.evidence.append(
+                EvidenceRecord(
+                    source=fnd.source,
+                    method=f"{default_method} -> {fnd.category}",
+                    query_target=fnd.key,
+                    collected_at=session.timestamp,
+                    raw_data={"value": fnd.value, "details": fnd.details},
+                    confidence_reason=fnd.confidence.reason,
+                )
+            )
+
+    for edge in session.edges:
+        if not edge.evidence:
+            edge.evidence.append(
+                EvidenceRecord(
+                    source=edge.source,
+                    method=f"correlation:{edge.edge_type}",
+                    query_target=f"{edge.source_value} -> {edge.target_value}",
+                    collected_at=session.timestamp,
+                    raw_data={
+                        "from": f"{edge.source_type}:{edge.source_value}",
+                        "relation": edge.edge_type,
+                        "to": f"{edge.target_type}:{edge.target_value}",
+                        "attributes": edge.attributes,
+                    },
+                    confidence_reason=edge.confidence.reason,
+                )
+            )
 
 
 def _normalize_username(session: ScanSession, raw: Any) -> None:

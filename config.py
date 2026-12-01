@@ -17,8 +17,10 @@ from dotenv import load_dotenv
 from rich.console import Console
 
 BASE_DIR = Path(__file__).parent
+RESOURCE_DIR = Path(getattr(sys, "_MEIPASS", BASE_DIR))
 
-# .env dosyasını proje kök dizininden yükle
+# .env dosyasını proje kök dizininden (veya exe çalışma dizininden) yükle
+load_dotenv(Path.cwd() / ".env")
 load_dotenv(BASE_DIR / ".env")
 
 # Windows console encoding fix for Unicode & Emojis (pytest stdout capture ile uyumlu)
@@ -57,8 +59,8 @@ LOGS_DIR.mkdir(parents=True, exist_ok=True)
 DB_PATH = Path(os.getenv("DIOSINT_DB_PATH", str(DATA_DIR / "diosint.db")))
 CACHE_DB_PATH = Path(os.getenv("DIOSINT_CACHE_DB_PATH", str(DATA_DIR / "cache.db")))
 
-RULES_DIR = Path(os.getenv("DIOSINT_RULES_DIR", str(BASE_DIR / "rules")))
-PLUGINS_DIR = Path(os.getenv("DIOSINT_PLUGINS_DIR", str(BASE_DIR / "plugins")))
+RULES_DIR = Path(os.getenv("DIOSINT_RULES_DIR", str(RESOURCE_DIR / "rules")))
+PLUGINS_DIR = Path(os.getenv("DIOSINT_PLUGINS_DIR", str(RESOURCE_DIR / "plugins")))
 
 # ─── Webhook & DIOSINT Studio Web Ayarları ───────────────────────────────────
 WEBHOOK_DISCORD_URL = os.getenv("WEBHOOK_DISCORD_URL", "")

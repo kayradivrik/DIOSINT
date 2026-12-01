@@ -261,6 +261,12 @@ async def run_active_recon(
     Yetkili Aktif Keşif ana akışı.
     `authorized=True` açıkça geçilmeden KESİNLİKLE çalışmaz.
     """
+    from utils.opsec import AnonymousModeError, opsec
+
+    if opsec.anonymous_mode and opsec.block_active_recon:
+        raise AnonymousModeError(
+            "Anonim Mod aktifken doğrudan TCP/HTTP bağlantısı yapan Aktif Tarama güvenlik nedeniyle engellendi."
+        )
     if not authorized:
         raise AuthorizationRequiredError(
             "Aktif tarama için açık yetki onayı gereklidir (authorized=True / --authorized)."

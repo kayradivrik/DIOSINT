@@ -93,7 +93,11 @@ async def get_ip_geolocation(
 
 
 async def get_reverse_dns(ip: str, timeout: float = 5.0) -> str:
-    """IP adresi için zaman aşımlı PTR ters DNS çözümlemesi yapar."""
+    """IP adresi için zaman aşımlı PTR ters DNS çözümlemesi yapar (Anonim Modda yerel DNS sızıntısını önler)."""
+    from utils.opsec import opsec
+
+    if opsec.anonymous_mode and opsec.block_direct_dns:
+        return "Blocked (Anonymous Mode — No Local DNS Leak)"
     try:
         loop = asyncio.get_running_loop()
         hostname, *_ = await asyncio.wait_for(
@@ -108,7 +112,11 @@ async def get_reverse_dns(ip: str, timeout: float = 5.0) -> str:
 
 
 async def resolve_domain(domain: str, timeout: float = 5.0) -> list[str]:
-    """Alan adını zaman aşımlı olarak IPv4/IPv6 adreslerine çözümler."""
+    """Alan adını zaman aşımlı olarak IPv4/IPv6 adreslerine çözümler (Anonim Modda yerel DNS engellenir)."""
+    from utils.opsec import opsec
+
+    if opsec.anonymous_mode and opsec.block_direct_dns:
+        return []
     try:
         loop = asyncio.get_running_loop()
         info = await asyncio.wait_for(

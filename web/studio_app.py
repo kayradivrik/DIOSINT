@@ -19,7 +19,7 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, Response
 from pydantic import BaseModel, Field
 
-from config import STUDIO_HOST, STUDIO_PORT, VERSION
+from config import RESOURCE_DIR, STUDIO_HOST, STUDIO_PORT, VERSION
 from core.batch_engine import run_full_target_recon
 from core.database import DiosintDatabase, db as global_db
 from core.diff_engine import compare_scans
@@ -32,7 +32,9 @@ from utils.http_client import configure_http_client
 from utils.logger import logger
 from utils.output_handler import generate_html_report
 
-TEMPLATES_DIR = Path(__file__).parent / "templates"
+TEMPLATES_DIR = RESOURCE_DIR / "web" / "templates"
+if not TEMPLATES_DIR.exists():
+    TEMPLATES_DIR = Path(__file__).parent / "templates"
 
 
 class LaunchScanRequest(BaseModel):
@@ -108,6 +110,8 @@ def create_studio_app(
 
     @studio.get("/api/health")
     async def api_health() -> dict[str, Any]:
+        from utils.opsec import opsec
+
         scans = active_db.list_scans(limit=1000)
         return {
             "status": "ok",
@@ -115,6 +119,18 @@ def create_studio_app(
             "saved_scans": len(scans),
             "cache": active_cache.stats(),
             "plugins": plugin_manager.summary(),
+            "opsec": opsec.status_dict(),
+        }
+
+    @studio.post("/api/demo")
+    async def api_run_demo() -> dict[str, Any]:
+        from core.demo_engine import run_offline_demo
+
+        res = run_offline_demo(database=active_db, export_files=False, display=False)
+        return {
+            "baseline_scan_id": res["baseline_scan_id"],
+            "current_scan_id": res["current_scan_id"],
+            "diff": res["diff"],
         }
 
     @studio.get("/api/scans")
@@ -156,6 +172,7 @@ def create_studio_app(
                 "source": ent.source,
                 "confidence": ent.confidence.to_dict(),
                 "attributes": ent.attributes,
+                "evidence": [ev.to_dict() for ev in ent.evidence],
             }
 
         links: list[dict[str, Any]] = []
@@ -170,6 +187,7 @@ def create_studio_app(
                     "source": edge.source,
                     "confidence": edge.confidence.to_dict(),
                     "attributes": {},
+                    "evidence": [],
                 }
             if tid not in nodes_map:
                 nodes_map[tid] = {
@@ -179,6 +197,7 @@ def create_studio_app(
                     "source": edge.source,
                     "confidence": edge.confidence.to_dict(),
                     "attributes": {},
+                    "evidence": [],
                 }
             links.append(
                 {
@@ -187,6 +206,8 @@ def create_studio_app(
                     "edge_type": edge.edge_type,
                     "source_module": edge.source,
                     "confidence": edge.confidence.to_dict(),
+                    "attributes": edge.attributes,
+                    "evidence": [ev.to_dict() for ev in edge.evidence],
                 }
             )
 

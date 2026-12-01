@@ -38,7 +38,9 @@ console = Console()
 
 from config import PIVOT_MAX_DEPTH, REPORTS_DIR, STUDIO_HOST, STUDIO_PORT, VERSION
 from core.batch_engine import display_batch_summary, load_targets_file, run_batch_scan, run_full_target_recon
+from core.case_wizard import collect_case_seeds_interactive, display_case_dossier, run_cyber_case
 from core.database import db
+from core.demo_engine import run_offline_demo
 from core.diff_engine import compare_scans, display_diff_report
 from core.doctor import display_doctor_report, run_doctor
 from core.normalizer import build_scan_session
@@ -58,7 +60,9 @@ from modules.username_lookup import lookup_username, to_dict_list as username_to
 from utils.cache_manager import response_cache
 from utils.exporters import export_session
 from utils.http_client import configure_http_client, http_client
+from utils.i18n import get_language, load_saved_language, set_language, t
 from utils.logger import logger
+from utils.opsec import AnonymousModeError, opsec
 from utils.output_handler import save_report
 
 
@@ -78,93 +82,61 @@ def render_banner() -> None:
     console.print(
         Align.center(f"[bold #ec4899]github.com/kayradivrik/DIOSINT  |  v{VERSION} Enterprise OSINT & Studio Edition[/bold #ec4899]")
     )
+    console.print(Align.center(f"[dim red]{t('disclaimer_1')}[/dim red]"))
+    console.print(Align.center(f"[dim red]{t('disclaimer_2')}[/dim red]\n"))
+
+
+def choose_startup_language() -> None:
+    """Açılışta Türkçe / English dil seçim ekranını gösterir."""
+    clear_screen()
+    render_banner()
     console.print(
-        Align.center("[dim red]Bu araç yalnızca yasal güvenlik testleri, sızma testi izin belgeli sistemler ve eğitim amaçlı geliştirilmiştir.[/dim red]")
+        Panel(
+            "[bold cyan][1][/bold cyan] Türkçe\n[bold cyan][2][/bold cyan] English",
+            title="Dil Seçimi / Language Selection",
+            border_style="#d946ef",
+            padding=(1, 4),
+        )
     )
-    console.print(
-        Align.center("[dim red]İzinsiz hedeflere karşı kullanımında tüm yasal sorumluluk kullanıcıya aittir.[/dim red]\n")
-    )
+    saved = load_saved_language()
+    default_opt = "2" if saved == "en" else "1"
+    try:
+        pick = Prompt.ask("[bold white]Seçim / Select (1-2)[/bold white]", choices=["1", "2"], default=default_opt)
+    except (KeyboardInterrupt, EOFError):
+        pick = default_opt
+    set_language("en" if pick == "2" else "tr", persist=True)
 
 
 def render_menu() -> None:
     menu_content = Text()
 
-    # 1. Satır
-    menu_content.append(" [1] ", style="bold #d946ef")
-    menu_content.append("Google Dork Recon         ", style="white")
-    menu_content.append(" [6] ", style="bold #d946ef")
-    menu_content.append("Domain / Web Tech & .map  ", style="white")
-    menu_content.append(" [11] ", style="bold #d946ef")
-    menu_content.append("Dark Web (.onion)\n", style="white")
+    def _row(a_num: str, a_key: str, a_style: str, b_num: str, b_key: str, b_style: str, c_num: str, c_key: str, c_style: str) -> None:
+        menu_content.append(f" [{a_num}] ", style=f"bold {a_style}")
+        menu_content.append(f"{t(a_key):<27}", style="white" if a_style == "#d946ef" else f"bold {a_style}")
+        menu_content.append(f" [{b_num}] ", style=f"bold {b_style}")
+        menu_content.append(f"{t(b_key):<27}", style="white" if b_style == "#d946ef" else f"bold {b_style}")
+        menu_content.append(f" [{c_num}] ", style=f"bold {c_style}")
+        menu_content.append(f"{t(c_key)}\n", style="white" if c_style == "#d946ef" else f"bold {c_style}")
 
-    # 2. Satır
-    menu_content.append(" [2] ", style="bold #d946ef")
-    menu_content.append("Username Lookup (40+)     ", style="white")
-    menu_content.append(" [7] ", style="bold #d946ef")
-    menu_content.append("IP / ASN / RDAP Intel     ", style="white")
-    menu_content.append(" [12] ", style="bold #d946ef")
-    menu_content.append("GEOINT / Konum\n", style="white")
-
-    # 3. Satır
-    menu_content.append(" [3] ", style="bold #d946ef")
-    menu_content.append("Email & Breach (HIBP)     ", style="white")
-    menu_content.append(" [8] ", style="bold #d946ef")
-    menu_content.append("Discord / Server Invite   ", style="white")
-    menu_content.append(" [13] ", style="bold #d946ef")
-    menu_content.append("Subdomain & DNS Takeover\n", style="white")
-
-    # 4. Satır
-    menu_content.append(" [4] ", style="bold #d946ef")
-    menu_content.append("Phone Lookup (E.164/120+) ", style="white")
-    menu_content.append(" [9] ", style="bold #d946ef")
-    menu_content.append("Site Robots & Security    ", style="white")
-    menu_content.append(" [14] ", style="bold #d946ef")
-    menu_content.append("EXIF & PDF/DOCX/XLSX\n", style="white")
-
-    # 5. Satır
-    menu_content.append(" [5] ", style="bold #10b981")
-    menu_content.append("Full Target Recon (Oto)   ", style="bold #10b981")
-    menu_content.append(" [10] ", style="bold #d946ef")
-    menu_content.append("Github Deep Profiler     ", style="white")
-    menu_content.append(" [15] ", style="bold #d946ef")
-    menu_content.append("Rapor Arşivi\n", style="white")
-
-    # 6. Satır
-    menu_content.append(" [16] ", style="bold #d946ef")
-    menu_content.append("CyberNotes Kılavuz       ", style="white")
-    menu_content.append(" [17] ", style="bold #38bdf8")
-    menu_content.append("Pivot Zincirleme (--pivot)", style="bold #38bdf8")
-    menu_content.append(" [18] ", style="bold #38bdf8")
-    menu_content.append("Geçmiş & Değişiklik (--diff)\n", style="bold #38bdf8")
-
-    # 7. Satır
-    menu_content.append(" [19] ", style="bold #38bdf8")
-    menu_content.append("STIX / MISP / GraphML    ", style="bold #38bdf8")
-    menu_content.append(" [20] ", style="bold #38bdf8")
-    menu_content.append("Eklenti, YAML & Önbellek ", style="bold #38bdf8")
-    menu_content.append(" [21] ", style="bold #38bdf8")
-    menu_content.append("RDAP / WHOIS İstihbaratı\n", style="bold #38bdf8")
-
-    # 8. Satır (v4.0 Studio, Batch & Doctor)
-    menu_content.append(" [22] ", style="bold #10b981")
-    menu_content.append("Toplu Dosya Tarama       ", style="bold #10b981")
-    menu_content.append(" [23] ", style="bold #f59e0b")
-    menu_content.append("DIOSINT Studio (Web UI)  ", style="bold #f59e0b")
-    menu_content.append(" [24] ", style="bold #10b981")
-    menu_content.append("Sistem Teşhisi (Doctor)\n", style="bold #10b981")
-
-    # 9. Satır (Yetkili Aktif Keşif & Çıkış)
-    menu_content.append(" [25] ", style="bold #ef4444")
-    menu_content.append("Active Recon [YETKİLİ]   ", style="bold #ef4444")
-    menu_content.append(" [00] ", style="bold #ef4444")
-    menu_content.append("Exit / Çıkış\n", style="bold #ef4444")
+    _row("1", "menu_1", "#d946ef", "6", "menu_6", "#d946ef", "11", "menu_11", "#d946ef")
+    _row("2", "menu_2", "#d946ef", "7", "menu_7", "#d946ef", "12", "menu_12", "#d946ef")
+    _row("3", "menu_3", "#d946ef", "8", "menu_8", "#d946ef", "13", "menu_13", "#d946ef")
+    _row("4", "menu_4", "#d946ef", "9", "menu_9", "#d946ef", "14", "menu_14", "#d946ef")
+    _row("5", "menu_5", "#10b981", "10", "menu_10", "#d946ef", "15", "menu_15", "#d946ef")
+    _row("16", "menu_16", "#d946ef", "17", "menu_17", "#38bdf8", "18", "menu_18", "#38bdf8")
+    _row("19", "menu_19", "#38bdf8", "20", "menu_20", "#38bdf8", "21", "menu_21", "#38bdf8")
+    _row("22", "menu_22", "#10b981", "23", "menu_23", "#f59e0b", "24", "menu_24", "#10b981")
+    _row("25", "menu_25", "#ef4444", "26", "menu_26", "#22d3ee", "27", "menu_27", "#eab308")
+    _row("28", "menu_28", "#a855f7", "29", "menu_29", "#94a3b8", "00", "menu_00", "#ef4444")
 
     cache_label = "CACHE:ON" if response_cache.enabled else "CACHE:OFF"
+    anon_label = "ANON:ON(TOR)" if opsec.anonymous_mode else "ANON:OFF"
+    lang_label = get_language().upper()
     panel = Panel(
         menu_content,
-        border_style="bold #d946ef",
+        border_style="bold #eab308" if opsec.anonymous_mode else "bold #d946ef",
         padding=(1, 2),
-        subtitle=f"[bold #ec4899]DIOSINT v{VERSION} CONSOLE | {cache_label}[/bold #ec4899]",
+        subtitle=f"[bold #ec4899]DIOSINT v{VERSION} | {lang_label} | {anon_label} | {cache_label}[/bold #ec4899]",
         subtitle_align="right",
     )
     console.print(panel)
@@ -621,22 +593,73 @@ def run_active_interactive() -> None:
     _persist_and_diff("active_recon", target, res)
 
 
+def run_cyber_case_interactive() -> None:
+    console.print(f"\n[bold #22d3ee]=== [26] {t('case_title')} ===[/bold #22d3ee]\n")
+    seeds = collect_case_seeds_interactive()
+    if not seeds.has_any_seed():
+        console.print(f"[yellow]{t('case_no_input')}[/yellow]\n")
+        return
+    with console.status("[bold cyan]Vaka göstergeleri taranıyor ve çapraz korelasyon kuruluyor...[/bold cyan]", spinner="dots"):
+        session, meta = asyncio.run(run_cyber_case(seeds, max_pivot_depth=1))
+    display_case_dossier(session, meta)
+    _persist_and_diff(session.module, session.target, session.raw_result, session=session)
+    if Confirm.ask("STIX 2.1, MISP ve GraphML dışa aktarımları üretilsin mi?", default=True):
+        for fmt, path in export_session(session, ["stix", "misp", "graphml"]).items():
+            console.print(f"[green]  + {fmt.upper()}:[/] {path}")
+
+
+def run_anon_mode_interactive() -> None:
+    console.print("\n[bold yellow]=== [27] ANONİM MOD / OPSEC (FAIL-CLOSED TOR SOCKS5h) ===[/bold yellow]\n")
+    info = opsec.status_dict()
+    console.print(
+        Panel(
+            f"[bold cyan]Mevcut Durum:[/] {opsec.status_label()}\n"
+            f"[dim]{info['mac_layer_note']}[/dim]",
+            border_style="yellow",
+        )
+    )
+    if opsec.anonymous_mode:
+        if Confirm.ask("Anonim Modu kapatmak ister misiniz?", default=False):
+            opsec.disable()
+            console.print("[yellow]Anonim Mod kapatıldı.[/yellow]\n")
+        return
+
+    proxy_in = Prompt.ask("Tor SOCKS5h Proxy Adresi", default="socks5h://127.0.0.1:9050")
+    try:
+        opsec.enable(proxy_url=proxy_in, verify_tor=True, ephemeral=True)
+        console.print(f"[bold green][+] {t('anon_on')}[/bold green]\n")
+    except AnonymousModeError as exc:
+        console.print(f"[bold red]{exc}[/bold red]\n")
+
+
+def run_demo_interactive() -> None:
+    console.print(f"\n[bold #a855f7]=== [28] {t('demo_title')} ===[/bold #a855f7]\n")
+    run_offline_demo(export_files=True, display=True)
+
+
+def run_language_switch() -> None:
+    new_lang = "en" if get_language() == "tr" else "tr"
+    set_language(new_lang, persist=True)
+    console.print(f"\n[bold green]{t('lang_switched')}[/bold green]\n")
+
+
 # ── Ana Döngü ────────────────────────────────────────────────────────────────
 
 def main() -> None:
+    choose_startup_language()
     while True:
         clear_screen()
         render_banner()
         render_menu()
 
         try:
-            choice = Prompt.ask("[bold white]Input >[/bold white]").strip()
+            choice = Prompt.ask(f"[bold white]{t('input_prompt')}[/bold white]").strip()
         except (KeyboardInterrupt, EOFError):
-            console.print("\n[red]Çıkış yapılıyor...[/red]")
+            console.print(f"\n[red]{t('goodbye')}[/red]")
             break
 
         if choice in ("0", "00", "exit", "quit", "q"):
-            console.print("\n[bold #d946ef]DIOSINT kapatıldı. Güvenli günler![/bold #d946ef]\n")
+            console.print(f"\n[bold #d946ef]{t('goodbye')}[/bold #d946ef]\n")
             break
 
         handlers = {
@@ -665,28 +688,32 @@ def main() -> None:
             "23": run_studio_interactive,
             "24": run_doctor_interactive,
             "25": run_active_interactive,
+            "26": run_cyber_case_interactive,
+            "27": run_anon_mode_interactive,
+            "28": run_demo_interactive,
+            "29": run_language_switch,
         }
 
         handler = handlers.get(choice)
         if handler is None:
-            console.print("[red]Geçersiz seçim! Lütfen menüdeki bir numarayı girin.[/red]")
+            console.print(f"[red]{t('invalid_choice')}[/red]")
         else:
             try:
                 handler()
             except KeyboardInterrupt:
-                console.print("\n[yellow]İşlem kullanıcı tarafından iptal edildi.[/yellow]")
+                console.print(f"\n[yellow]{t('op_cancelled')}[/yellow]")
             except Exception as exc:
                 logger.exception("Terminal menü hatası (seçim=%s): %s", choice, exc)
                 console.print(
                     Panel(
-                        f"[bold red]Beklenmeyen bir hata yakalandı (uygulama korundu):[/]\n{exc}\n"
-                        "[dim]Ayrıntılar logs/diosint.log dosyasına kaydedildi.[/dim]",
-                        title="Hata Koruması",
+                        f"[bold red]{t('unexpected_error')}[/]\n{exc}\n"
+                        f"[dim]{t('error_logged')}[/dim]",
+                        title="Error Shield",
                         border_style="red",
                     )
                 )
 
-        console.print("[dim]Devam etmek için Enter'a basın...[/dim]", end="")
+        console.print(f"[dim]{t('press_enter')}[/dim]", end="")
         try:
             input()
         except Exception:
