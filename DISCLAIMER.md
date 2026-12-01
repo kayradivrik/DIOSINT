@@ -1,29 +1,60 @@
-# Legal Disclaimer / Kullanim Sozlesmesi
+# Legal Disclaimer, Terms of Use & Limitation of Liability
+# Yasal Uyarı, Kullanım Sözleşmesi ve Sorumluluk Reddi Beyanı
 
 ---
 
-## [TR] Yasal Uyari ve Kullanim Sozlesmesi
+## [TR] Bağlayıcı Yasal Uyarı ve Kullanım Sözleşmesi
 
-> **"Bu araç yalnızca yasal güvenlik testleri, sızma testi izin belgeli sistemler ve eğitim amaçlı geliştirilmiştir. İzinsiz hedeflere karşı kullanımında tüm yasal sorumluluk kullanıcıya aittir."**
+> **ÖNEMLİ UYARI:** Bu yazılımı (**DIOSINT**) indirerek, klonlayarak, derleyerek, kurarak, çalıştırarak veya herhangi bir parçasını kullanarak aşağıda yer alan tüm şartları **okuduğunuzu, anladığınızı ve kayıtsız şartsız kabul ettiğinizi** beyan etmiş sayılırsınız. Bu şartları kabul etmiyorsanız yazılımı derhal siliniz ve hiçbir şekilde kullanmayınız.
 
-Bu yazilim (**DIOSINT**), siber guvenlik arastirmacilari, adli bilisim uzmanlari ve yetkili sizma testi ekipleri icin acik kaynak istihbarati (OSINT) toplama ve guvenlik denetimi amaciyla gelistirilmistir.
+### 1. Amaç ve Kapsam
+DIOSINT; yalnızca **akademik araştırma, eğitim, savunma amaçlı siber güvenlik (Blue Team), adli bilişim (DFIR) ve yazılı olarak yetkilendirilmiş güvenlik denetimleri** kapsamında kamuya açık kaynaklardan (OSINT) veri toplamak ve analiz etmek amacıyla geliştirilmiş açık kaynaklı bir araçtır.
 
-### Hukuki Sartlar ve Kosullar:
-1. **Yetkili ve Yasal Kullanim:** Bu arac yalnizca mulkiyeti size ait olan sistemlerde veya yazili/resmi sizma testi izin belgesi bulunan hedeflerde kullanilabilir.
-2. **Yasal Sorumluluk:** Bu yazilimin yetkisiz, izinsiz veya yasa disi faaliyetlerde (Turk Ceza Kanunu Madde 243-244 Bililisim Sistemlerine Girme/Engelleme, KVKK ve GDPR ihlalleri dahil) kullanilmasindan dogacak her turlu cezai, idari ve hukuki sorumluluk tamamen kullaniciya aittir.
-3. **Gelistirici Sorumluluk Reddi:** Proje gelistiricisi (Kayra Divrik), yazilimin ucuncu kisiler tarafindan hatali veya kotuye kullanimindan, veri kayiplarindan veya hedef sistemlerde olusabilecek dogrudan/dolayli zararlardan sorumlu tutulamaz.
-4. **Pasif Guvenlik Arastirmasi:** Bu yazilim exploit, yetkisiz sizma, brute-force veya servis disi birakma (DoS) saldirisi gerceklestirmez; kamuya acik kaynaklardan pasif istihbarat ve header/konfigurasyon analizi yapar.
+### 2. Kesin Yetkilendirme Zorunluluğu
+- Bu yazılım, **yalnızca mülkiyeti doğrudan size ait olan sistemlerde** veya hedef sistem/kurum sahibinden alınmış **yazılı, imzalı, tarihli ve kapsamı açıkça belirlenmiş resmi sızma testi / güvenlik denetimi izin belgesi (Rules of Engagement / Yetki Belgesi)** bulunan hedeflerde kullanılabilir.
+- Aktif keşif modülleri (`--authorized` / Studio yetkili tarama seçeneği) varsayılan olarak kapalıdır ve yalnızca kullanıcının açık yasal yetki beyanı ve onayı ile çalıştırılabilir. Bu onayı gerçeğe aykırı biçimde veren kullanıcı tüm hukuki ve cezai sonuçları tek başına üstlenir.
+
+### 3. Kesinlikle Yasaklanan Kullanımlar
+Bu yazılımın aşağıda sayılan veya benzeri herhangi bir hukuka aykırı amaçla kullanılması **kesinlikle yasaktır**:
+- İzinsiz sistem, ağ, alan adı, IP veya web uygulaması taraması,
+- Kişisel verilerin hukuka aykırı olarak toplanması, kaydedilmesi, profillenmesi, ifşa edilmesi (doxxing), takip edilmesi (stalking), taciz veya şantaj amacıyla kullanılması,
+- **5237 sayılı Türk Ceza Kanunu (TCK)** Madde **135–138** (Kişisel Verilerin Kaydedilmesi, Verileri Hukuka Aykırı Olarak Verme veya Ele Geçirme) ve Madde **243–245** (Bilişim Sistemine Girme, Sistemi Engelleme, Bozma, Verileri Yok Etme veya Değiştirme) kapsamına girebilecek her türlü fiil,
+- **6698 sayılı Kişisel Verilerin Korunması Kanunu (KVKK)**, **5651 sayılı Kanun**, **AB Genel Veri Koruma Tüzüğü (GDPR)**, **ABD CFAA (Computer Fraud and Abuse Act)**, **Birleşik Krallık Computer Misuse Act** ve yürürlükteki diğer tüm ulusal ve uluslararası mevzuata aykırı faaliyetler.
+
+### 4. Kötüye Kullanım İçermeyen Tasarım Beyanı
+DIOSINT; herhangi bir **exploit (istismar kodu), zararlı yazılım (malware), kaba kuvvet (brute-force), parola kırma, servis dışı bırakma (DoS/DDoS), kimlik avı (phishing) veya yetkisiz erişim mekanizması içermez**. Yazılım yalnızca pasif açık kaynak sorgulaması, yerel dosya/token analizi ve açık yetki kapısı arkasında standart protokol denetimi sunar.
+
+### 5. Sorumluluk Reddi ("OLDUĞU GİBİ" / "AS IS")
+Bu yazılım **MIT Lisansı** kapsamında **"OLDUĞU GİBİ" (AS IS)**, açık veya zımni hiçbir garanti (ticari elverişlilik, belirli bir amaca uygunluk, hatasızlık veya kesintisizlik garantisi dahil) verilmeksizin sunulmaktadır.
+Proje geliştiricisi (**Kayra Divrik**) ve katkıda bulunanlar; yazılımın üçüncü kişiler tarafından kullanılmasından, yanlış veya hukuka aykırı kullanılmasından, üçüncü taraf API yanıtlarından, veri kaybından, sistem kesintisinden veya herhangi bir **doğrudan, dolaylı, arızi, özel, cezai veya idari zarardan** hiçbir koşul altında sorumlu tutulamaz.
+
+### 6. Münhasır Kullanıcı Sorumluluğu ve Tazmin (Indemnification)
+Yazılımı çalıştıran kullanıcı, tüm eylemlerinden **münhasıran ve tek başına sorumludur**. Kullanıcı; bu yazılımı hukuka aykırı veya izinsiz kullanması nedeniyle geliştiriciye yöneltilebilecek her türlü dava, şikayet, tazminat talebi, idari para cezası, avukatlık ücreti ve yargılama giderinden geliştiriciyi (**Kayra Divrik**) tamamen ari tutmayı ve doğabilecek zararları karşılamayı kabul eder.
 
 ---
 
-## [EN] Legal Disclaimer
+## [EN] Binding Legal Disclaimer, Terms of Use & Limitation of Liability
 
-> **"This tool has been developed solely for legal security testing, authorized penetration testing with signed permission, and educational purposes. The user bears full legal responsibility for any usage against unauthorized targets."**
+> **IMPORTANT NOTICE:** By downloading, cloning, compiling, installing, executing, or using any part of this software (**DIOSINT**), you acknowledge that you have **read, understood, and unconditionally agreed** to all terms below. If you do not agree, delete the software immediately and do not use it.
 
-This software (**DIOSINT**) is designed for open-source intelligence gathering and passive security auditing by authorized professionals and security researchers.
+### 1. Purpose and Scope
+DIOSINT is an open-source intelligence (OSINT), defensive security (Blue Team), digital forensics (DFIR), and educational research framework designed strictly for **lawful security auditing, academic research, and authorized assessments**.
 
-### Terms of Engagement:
-1. **Authorized Auditing Only:** Users must possess verified, documented permission before scanning or evaluating any infrastructure they do not own.
-2. **Compliance with Local and International Laws:** Users are strictly responsible for complying with all applicable computer crime and data privacy regulations (e.g., CFAA, GDPR, CCPA).
-3. **Limitation of Liability:** The author (Kayra Divrik) accepts no liability and cannot be held accountable for damages, data breaches, or legal actions resulting from the execution of this software.
-4. **Passive Methodology:** The framework uses passive OSINT querying and non-intrusive metadata analysis. It contains no active exploits or payload delivery mechanisms.
+### 2. Strict Authorization Requirement
+- You may only use this software against infrastructure **you legally own** or targets for which you hold **explicit, prior, written, signed, and scoped authorization (Rules of Engagement)** from the legal owner.
+- Active reconnaissance features (`--authorized` / Studio authorized toggle) are disabled by default and strictly gated behind explicit user attestation of legal authorization. Any user who bypasses or falsely attests to such authorization bears sole legal and criminal responsibility.
+
+### 3. Strictly Prohibited Uses
+The following uses are **strictly prohibited**:
+- Unauthorized scanning, probing, or enumeration of any network, domain, IP address, or application,
+- Stalking, doxxing, harassment, extortion, surveillance, or unlawful collection/processing of personal data,
+- Any activity violating applicable local, national, or international laws, including but not limited to the **Computer Fraud and Abuse Act (CFAA)**, **UK Computer Misuse Act**, **EU GDPR**, **CCPA**, **Turkish Penal Code (TCK) Articles 135–138 and 243–245**, and **Turkish Personal Data Protection Law (KVKK No. 6698)**.
+
+### 4. Non-Malicious Design Statement
+DIOSINT contains **no exploits, no malware, no brute-force engines, no credential stuffing, no DoS/DDoS capabilities, and no unauthorized access mechanisms**. It performs passive open-source intelligence queries, offline file/token auditing, and standard protocol checks gated behind explicit authorization.
+
+### 5. Disclaimer of Warranty & Limitation of Liability ("AS IS")
+This software is provided **"AS IS"** under the **MIT License**, without warranty of any kind, express or implied. Under no circumstances shall the author (**Kayra Divrik**) or contributors be liable for any **direct, indirect, incidental, special, exemplary, consequential, regulatory, or punitive damages**, legal actions, fines, or data loss arising out of or in connection with the use or misuse of this software.
+
+### 6. Sole User Responsibility & Indemnification
+The end user bears **100% sole legal, civil, administrative, and criminal responsibility** for their actions. By using DIOSINT, you agree to **indemnify, defend, and hold harmless** the author (**Kayra Divrik**) from any claims, liabilities, damages, fines, legal fees, or proceedings resulting from your unauthorized or unlawful use of this software.

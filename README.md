@@ -140,14 +140,17 @@ python -m pytest -v
 | `tests/test_studio_web.py` | `web/studio_app.py` | Studio SPA, `/api/health`, `/api/scans`, `/api/diff`, `/api/demo`, graph node/edge evidence, STIX/MISP/GraphML/HTML downloads, `HTTP 403` on unauthorized active scan |
 | `tests/test_stability.py` | `http_client`, `database`, `proxy_manager`, `username_lookup`, `studio_app` | Sequential `asyncio.run()` event-loop reuse, 6-thread SQLite WAL concurrency, invalid proxy fallback, special-char username escaping, occupied-port auto-fallback |
 | `tests/test_v42_features.py` | `utils/opsec.py`, `utils/i18n.py`, `core/case_wizard.py`, `core/demo_engine.py`, Evidence Ledger | Fail-closed Tor block (never leaks direct IP), active-recon lockout in anon mode, Evidence Ledger DB persistence + HTML rendering, Cyber Case cross-seed correlation, offline `diosint demo`, TR/EN switching |
+| `tests/test_security_modules.py` | `waf_detector`, `tech_fingerprint`, `takeover_check`, `cve_intel`, `asn_bgp`, `file_forensics`, `token_audit` | WAF/CDN signature matching, Wappalyzer-lite stack/version extraction, dangling CNAME cloud fingerprints, CVE banner parsing, offline DFIR hash/magic/entropy/IOC extraction, JWT (`alg: none`, expired, `jku`) & Cookie (`HttpOnly`/`Secure`/`SameSite`) auditing |
 
 ---
 
-## Legal Disclaimer / Kullanim Sozlesmesi
+## Legal Disclaimer / Yasal Uyarı ve Kullanım Sözleşmesi
 
-> **"Bu araç yalnızca yasal güvenlik testleri, sızma testi izin belgeli sistemler ve eğitim amaçlı geliştirilmiştir. İzinsiz hedeflere karşı kullanımında tüm yasal sorumluluk kullanıcıya aittir."**
+> **[TR] Bağlayıcı Yasal Uyarı:** Bu yazılımı (**DIOSINT**) indirerek, klonlayarak veya çalıştırarak yalnızca **kendi mülkiyetinizdeki sistemlerde** veya **yazılı, imzalı ve kapsamı belirlenmiş resmi izin belgesi (RoE)** bulunan hedeflerde kullanacağınızı kabul etmiş sayılırsınız. İzinsiz tarama, kişisel verilerin hukuka aykırı toplanması/ifşası (doxxing/stalking) ve **TCK 135–138, TCK 243–245, 6698 sayılı KVKK, 5651 sayılı Kanun** ile uluslararası bilişim mevzuatına aykırı her türlü kullanım kesinlikle yasaktır. Yazılım **MIT Lisansı** kapsamında **"OLDUĞU GİBİ" (AS IS)** sunulur; üçüncü kişilerin hukuka aykırı veya hatalı kullanımından doğacak her türlü cezai, idari ve hukuki sorumluluk **münhasıran kullanıcıya aittir**. Geliştirici (**Kayra Divrik**) hiçbir doğrudan veya dolaylı zarardan sorumlu tutulamaz.
+>
+> **[EN] Binding Legal Notice:** By downloading, cloning, or running **DIOSINT**, you agree to use it strictly for **lawful security auditing, academic research, and targets you own or have prior written authorization to test**. Unauthorized scanning, doxxing, stalking, or violations of **CFAA, GDPR, CCPA, Computer Misuse Act, TCK 135–138 / 243–245, or KVKK** are strictly prohibited. Provided **"AS IS"** with zero warranty; the author (**Kayra Divrik**) assumes **zero liability** for any misuse or damages, and the user bears 100% sole legal responsibility.
 
-This tool is built for educational purposes, authorized security auditing, and passive OSINT research only. Do not use it against systems without explicit permission. See [DISCLAIMER.md](DISCLAIMER.md) for full terms.
+Tam sözleşme ve tazmin (indemnification) maddeleri için: [DISCLAIMER.md](DISCLAIMER.md)
 
 ## License
 
