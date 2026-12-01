@@ -1083,6 +1083,115 @@ def cmd_clean(
     console.print(f"[green]{len(files)} rapor dosyası silindi.[/]")
 
 
+@app.command(name="waf", help="Pasif WAF & CDN parmak izi tespiti (WAFW00F-tarzı)")
+def cmd_waf(
+    target: str = typer.Argument(..., help="Hedef domain veya URL (örn. example.com)"),
+    save: bool = typer.Option(True, "--save/--no-save", help="SQLite veritabanına kaydet"),
+) -> None:
+    print_banner()
+    from modules.waf_detector import detect_waf
+
+    res = asyncio.run(detect_waf(target, display=not RUNTIME_STATE["raw_json"]))
+    if save:
+        db.save_scan(build_scan_session("waf", target, res))
+    if RUNTIME_STATE["raw_json"]:
+        _emit_raw_json(res)
+
+
+@app.command(name="tech", help="Pasif teknoloji yığını & CMS tespiti (Wappalyzer-lite)")
+def cmd_tech(
+    target: str = typer.Argument(..., help="Hedef domain veya URL"),
+    save: bool = typer.Option(True, "--save/--no-save", help="SQLite veritabanına kaydet"),
+) -> None:
+    print_banner()
+    from modules.tech_fingerprint import detect_tech_stack
+
+    res = asyncio.run(detect_tech_stack(target, display=not RUNTIME_STATE["raw_json"]))
+    if save:
+        db.save_scan(build_scan_session("tech", target, res))
+    if RUNTIME_STATE["raw_json"]:
+        _emit_raw_json(res)
+
+
+@app.command(name="takeover", help="Pasif Subdomain Takeover risk denetleyici (CNAME + bulut parmak izi)")
+def cmd_takeover(
+    target: str = typer.Argument(..., help="Kontrol edilecek subdomain (örn. blog.example.com)"),
+    save: bool = typer.Option(True, "--save/--no-save", help="SQLite veritabanına kaydet"),
+) -> None:
+    print_banner()
+    from modules.takeover_check import check_subdomain_takeover
+
+    res = asyncio.run(check_subdomain_takeover(target, display=not RUNTIME_STATE["raw_json"]))
+    if save:
+        db.save_scan(build_scan_session("takeover", target, res))
+    if RUNTIME_STATE["raw_json"]:
+        _emit_raw_json(res)
+
+
+@app.command(name="cve", help="Pasif CVE & CISA KEV zafiyet istihbaratı (banner, ürün/sürüm veya CVE ID)")
+def cmd_cve(
+    query: str = typer.Argument(..., help="CVE ID veya ürün/sürüm (örn. CVE-2021-44228, nginx/1.18.0)"),
+    limit: int = typer.Option(10, "--limit", "-l", help="Maksimum CVE sayısı"),
+    save: bool = typer.Option(True, "--save/--no-save", help="SQLite veritabanına kaydet"),
+) -> None:
+    print_banner()
+    from modules.cve_intel import lookup_cve_intel
+
+    res = asyncio.run(lookup_cve_intel(query, limit=limit, display=not RUNTIME_STATE["raw_json"]))
+    if save:
+        db.save_scan(build_scan_session("cve", query, res))
+    if RUNTIME_STATE["raw_json"]:
+        _emit_raw_json(res)
+
+
+@app.command(name="asn", help="Pasif ASN / BGP prefix ve Reverse IP haritalama")
+def cmd_asn(
+    target: str = typer.Argument(..., help="IP adresi veya ASN numarası (örn. 1.1.1.1 veya AS13335)"),
+    save: bool = typer.Option(True, "--save/--no-save", help="SQLite veritabanına kaydet"),
+) -> None:
+    print_banner()
+    from modules.asn_bgp import lookup_asn_bgp
+
+    res = asyncio.run(lookup_asn_bgp(target, display=not RUNTIME_STATE["raw_json"]))
+    if save:
+        db.save_scan(build_scan_session("asn", target, res))
+    if RUNTIME_STATE["raw_json"]:
+        _emit_raw_json(res)
+
+
+@app.command(name="dfir", help="Yerel dosya adli analizi (hash, magic bytes, entropi, gömülü IOC, opsiyonel MalwareBazaar)")
+def cmd_dfir(
+    file_path: Path = typer.Argument(..., help="Analiz edilecek yerel dosya yolu"),
+    hash_intel: bool = typer.Option(False, "--hash-intel", help="SHA-256 hash'ini MalwareBazaar API'de sorgula"),
+    save: bool = typer.Option(True, "--save/--no-save", help="SQLite veritabanına kaydet"),
+) -> None:
+    print_banner()
+    from modules.file_forensics import analyze_file_forensics
+
+    res = asyncio.run(
+        analyze_file_forensics(file_path, check_hash_intel=hash_intel, display=not RUNTIME_STATE["raw_json"])
+    )
+    if save and res.get("exists"):
+        db.save_scan(build_scan_session("file_forensics", str(file_path), res))
+    if RUNTIME_STATE["raw_json"]:
+        _emit_raw_json(res)
+
+
+@app.command(name="token", help="Çevrimdışı JWT token veya HTTP Set-Cookie güvenlik denetçisi")
+def cmd_token(
+    raw_input: str = typer.Argument(..., help="JWT token (header.payload.sig) veya Set-Cookie başlığı"),
+    save: bool = typer.Option(False, "--save/--no-save", help="SQLite veritabanına kaydet (varsayılan kapalı)"),
+) -> None:
+    print_banner()
+    from modules.token_audit import audit_token_or_cookie
+
+    res = audit_token_or_cookie(raw_input, display=not RUNTIME_STATE["raw_json"])
+    if save and res.get("valid_format"):
+        db.save_scan(build_scan_session("token", res.get("type", "token"), res))
+    if RUNTIME_STATE["raw_json"]:
+        _emit_raw_json(res)
+
+
 if __name__ == "__main__":
     try:
         app()

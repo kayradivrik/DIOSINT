@@ -66,6 +66,20 @@ def build_scan_session(
         _normalize_rdap(session, raw_result)
     elif mod in ("active", "active_recon"):
         _normalize_active_recon(session, raw_result)
+    elif mod in ("waf", "waf_detector"):
+        _normalize_waf(session, raw_result)
+    elif mod in ("tech", "tech_fingerprint"):
+        _normalize_tech(session, raw_result)
+    elif mod in ("takeover", "takeover_check"):
+        _normalize_takeover(session, raw_result)
+    elif mod in ("cve", "cve_intel"):
+        _normalize_cve(session, raw_result)
+    elif mod in ("asn", "asn_bgp"):
+        _normalize_asn_bgp(session, raw_result)
+    elif mod in ("file_forensics", "dfir"):
+        _normalize_file_forensics(session, raw_result)
+    elif mod in ("token", "token_audit"):
+        _normalize_token_audit(session, raw_result)
     else:
         _normalize_generic(session, raw_result)
 
@@ -97,6 +111,13 @@ def _populate_evidence_ledger(session: ScanSession) -> None:
         "darkweb": "ahmia_onion_passive_index",
         "phone": "e164_prefix_and_carrier_table",
         "active_recon": "authorized_active_http_tcp_tls_probe",
+        "waf": "passive_http_header_cookie_waf_fingerprint",
+        "tech": "passive_wappalyzer_html_header_fingerprint",
+        "takeover": "passive_doh_cname_and_cloud_fingerprint",
+        "cve": "nvd_api_v2_and_cisa_kev_correlation",
+        "asn": "ripestat_bgp_and_hackertarget_reverse_ip",
+        "file_forensics": "offline_dfir_hash_entropy_magic_iocs",
+        "token": "offline_jwt_and_cookie_security_audit",
     }
     default_method = method_by_module.get(session.module.split(":")[0], f"module:{session.module}")
 
@@ -1130,6 +1151,164 @@ def _normalize_active_recon(session: ScanSession, raw: Any) -> None:
             if clean_san and clean_san.lower() != host.lower():
                 session.add_entity(Entity("subdomain", clean_san, attributes={"via": "tls_san"}, confidence=tls_conf, source="active_tls"))
                 session.add_edge(Edge(root_type, host, "subdomain", clean_san, "TLS_SAN", tls_conf, source="active_tls"))
+
+
+def _normalize_waf(session: ScanSession, raw: Any) -> None:
+    if not isinstance(raw, dict):
+        return
+    conf = evaluate_confidence("http_header")
+    target = raw.get("target") or session.target
+    session.add_entity(Entity("domain", target, attributes={"url": raw.get("url"), "server": raw.get("server")}, confidence=conf, source="waf_detector"))
+    for item in raw.get("detected", []) or []:
+        prov = item.get("provider", "Unknown WAF")
+        session.add_entity(Entity("technology", prov, attributes={"category": item.get("category")}, confidence=conf, source="waf_detector"))
+        session.add_edge(Edge("domain", target, "technology", prov, "PROTECTED_BY", conf, source="waf_detector"))
+        session.add_finding(
+            Finding(
+                category="waf_cdn",
+                key=prov,
+                value={"category": item.get("category"), "evidence": item.get("evidence", [])},
+                severity="info",
+                confidence=conf,
+                source="waf_detector",
+            )
+        )
+
+
+def _normalize_tech(session: ScanSession, raw: Any) -> None:
+    if not isinstance(raw, dict):
+        return
+    conf = evaluate_confidence("http_header")
+    target = raw.get("target") or session.target
+    session.add_entity(Entity("domain", target, attributes={"url": raw.get("url")}, confidence=conf, source="tech_fingerprint"))
+    for t in raw.get("technologies", []) or []:
+        name = t.get("name", "")
+        if not name:
+            continue
+        label = f"{name} {t['version']}".strip() if t.get("version") else name
+        session.add_entity(Entity("technology", label, attributes={"category": t.get("category"), "version": t.get("version", "")}, confidence=conf, source="tech_fingerprint"))
+        session.add_edge(Edge("domain", target, "technology", label, "USES_TECH", conf, source="tech_fingerprint"))
+        session.add_finding(
+            Finding(
+                category="tech_stack",
+                key=label,
+                value={"category": t.get("category"), "evidence": t.get("evidence", [])},
+                severity="info",
+                confidence=conf,
+                source="tech_fingerprint",
+            )
+        )
+
+
+def _normalize_takeover(session: ScanSession, raw: Any) -> None:
+    if not isinstance(raw, dict):
+        return
+    conf = evaluate_confidence("dns_direct")
+    target = raw.get("target") or session.target
+    session.add_entity(Entity("subdomain", target, attributes={"risk_level": raw.get("risk_level")}, confidence=conf, source="takeover_check"))
+    for cn in raw.get("cnames", []) or []:
+        session.add_entity(Entity("domain", cn, attributes={"role": "cname_target"}, confidence=conf, source="takeover_check"))
+        session.add_edge(Edge("subdomain", target, "domain", cn, "CNAME_TO", conf, source="takeover_check"))
+    sev = "high" if raw.get("vulnerable") else ("low" if raw.get("risk_level") == "low" else "info")
+    session.add_finding(
+        Finding(
+            category="subdomain_takeover",
+            key=target,
+            value={"matched_service": raw.get("matched_service"), "risk_level": raw.get("risk_level"), "reason": raw.get("reason")},
+            severity=sev,
+            confidence=conf,
+            source="takeover_check",
+        )
+    )
+
+
+def _normalize_cve(session: ScanSession, raw: Any) -> None:
+    if not isinstance(raw, dict):
+        return
+    conf = evaluate_confidence("api_verified")
+    query = raw.get("query") or session.target
+    session.add_entity(Entity("technology", query, attributes={"total_cves": raw.get("total_found", 0)}, confidence=conf, source="cve_intel"))
+    for c in raw.get("cves", []) or []:
+        cid = c.get("cve_id", "")
+        if not cid:
+            continue
+        sev = str(c.get("severity", "info")).lower()
+        if sev not in ("critical", "high", "medium", "low", "info"):
+            sev = "info"
+        session.add_entity(Entity("vulnerability", cid, attributes={"cvss": c.get("cvss"), "in_kev": c.get("in_kev")}, confidence=conf, source="cve_intel"))
+        session.add_edge(Edge("technology", query, "vulnerability", cid, "AFFECTED_BY", conf, source="cve_intel"))
+        session.add_finding(
+            Finding(
+                category="cve_intel",
+                key=cid,
+                value={"cvss": c.get("cvss"), "in_kev": c.get("in_kev"), "summary": c.get("summary")},
+                severity=sev,
+                confidence=conf,
+                source="cve_intel",
+            )
+        )
+
+
+def _normalize_asn_bgp(session: ScanSession, raw: Any) -> None:
+    if not isinstance(raw, dict):
+        return
+    conf = evaluate_confidence("rdap_verified")
+    root_val = raw.get("ip") or raw.get("asn") or session.target
+    root_type = "ip" if raw.get("ip") else "asn"
+    session.add_entity(Entity(root_type, root_val, attributes={"holder": raw.get("holder")}, confidence=conf, source="asn_bgp"))
+    if raw.get("asn") and root_type == "ip":
+        session.add_entity(Entity("asn", raw["asn"], attributes={"holder": raw.get("holder")}, confidence=conf, source="asn_bgp"))
+        session.add_edge(Edge("ip", root_val, "asn", raw["asn"], "ANNOUNCED_BY", conf, source="asn_bgp"))
+    for pref in (raw.get("prefixes") or [])[:20]:
+        session.add_finding(Finding(category="bgp_prefix", key=pref, value=raw.get("asn"), severity="info", confidence=conf, source="asn_bgp"))
+    for dom in (raw.get("reverse_ip_domains") or [])[:25]:
+        session.add_entity(Entity("domain", dom, attributes={"via": "reverse_ip"}, confidence=evaluate_confidence("passive_third_party"), source="asn_bgp"))
+        session.add_edge(Edge(root_type, root_val, "domain", dom, "CO_HOSTED", evaluate_confidence("passive_third_party"), source="asn_bgp"))
+
+
+def _normalize_file_forensics(session: ScanSession, raw: Any) -> None:
+    if not isinstance(raw, dict):
+        return
+    conf = evaluate_confidence("local_file_metadata")
+    fname = raw.get("filename") or session.target
+    hashes = raw.get("hashes") or {}
+    session.add_entity(Entity("file", fname, attributes={"sha256": hashes.get("sha256"), "magic_type": raw.get("magic_type"), "entropy": raw.get("entropy")}, confidence=conf, source="file_forensics"))
+    session.add_finding(
+        Finding(
+            category="file_dfir",
+            key=fname,
+            value={"hashes": hashes, "magic_type": raw.get("magic_type"), "entropy": raw.get("entropy"), "entropy_assessment": raw.get("entropy_assessment")},
+            severity="medium" if (raw.get("entropy") or 0) >= 7.2 else "info",
+            confidence=conf,
+            source="file_forensics",
+        )
+    )
+    iocs = raw.get("embedded_iocs") or {}
+    for ip in (iocs.get("ips") or [])[:15]:
+        session.add_entity(Entity("ip", ip, attributes={"via": "embedded_string"}, confidence=conf, source="file_forensics"))
+        session.add_edge(Edge("file", fname, "ip", ip, "CONTAINS_IOC", conf, source="file_forensics"))
+    for url in (iocs.get("urls") or [])[:15]:
+        session.add_entity(Entity("url", url, attributes={"via": "embedded_string"}, confidence=conf, source="file_forensics"))
+        session.add_edge(Edge("file", fname, "url", url, "CONTAINS_IOC", conf, source="file_forensics"))
+
+
+def _normalize_token_audit(session: ScanSession, raw: Any) -> None:
+    if not isinstance(raw, dict):
+        return
+    conf = evaluate_confidence("local_file_metadata")
+    label = raw.get("name") or raw.get("type") or "token"
+    session.add_entity(Entity("token", str(label), attributes={"type": raw.get("type")}, confidence=conf, source="token_audit"))
+    for iss in raw.get("issues", []) or []:
+        session.add_finding(
+            Finding(
+                category="token_security",
+                key=iss.get("code", "ISSUE"),
+                value=iss.get("detail", ""),
+                severity=iss.get("severity", "info"),
+                confidence=conf,
+                source="token_audit",
+            )
+        )
 
 
 def _normalize_generic(session: ScanSession, raw: Any) -> None:

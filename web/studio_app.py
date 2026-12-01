@@ -86,6 +86,27 @@ async def _execute_module(module: str, target: str, *, authorized: bool = False)
     if mod == "darkweb":
         from modules.darkweb import search_darkweb
         return await search_darkweb(target)
+    if mod in ("waf", "waf_detector"):
+        from modules.waf_detector import detect_waf
+        return await detect_waf(target, display=False)
+    if mod in ("tech", "tech_fingerprint"):
+        from modules.tech_fingerprint import detect_tech_stack
+        return await detect_tech_stack(target, display=False)
+    if mod in ("takeover", "takeover_check"):
+        from modules.takeover_check import check_subdomain_takeover
+        return await check_subdomain_takeover(target, display=False)
+    if mod in ("cve", "cve_intel"):
+        from modules.cve_intel import lookup_cve_intel
+        return await lookup_cve_intel(target, display=False)
+    if mod in ("asn", "asn_bgp"):
+        from modules.asn_bgp import lookup_asn_bgp
+        return await lookup_asn_bgp(target, display=False)
+    if mod in ("file_forensics", "dfir"):
+        from modules.file_forensics import analyze_file_forensics
+        return await analyze_file_forensics(target, display=False)
+    if mod in ("token", "token_audit"):
+        from modules.token_audit import audit_token_or_cookie
+        return audit_token_or_cookie(target, display=False)
     raise ValueError(f"Desteklenmeyen web tarama modülü: {module}")
 
 

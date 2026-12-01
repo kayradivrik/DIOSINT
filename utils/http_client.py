@@ -383,3 +383,15 @@ def configure_http_client(
         timeout=timeout,
         max_retries=max_retries,
     )
+
+
+async def request_with_retry(
+    method: str,
+    url: str,
+    **kwargs: Any,
+) -> Optional[HTTPResult]:
+    """Global `http_client.request` için kolaylaştırıcı sarmalayıcı; ağ hatasında `None` döner."""
+    res = await http_client.request(method, url, **kwargs)
+    if res.status_code is None and not res.ok:
+        return None
+    return res
