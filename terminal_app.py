@@ -318,10 +318,14 @@ def run_robots() -> None:
     if not domain.startswith(("http://", "https://")):
         domain = "https://" + domain
     paths = ["/robots.txt", "/sitemap.xml", "/.well-known/security.txt"]
-    with console.status("[bold #d946ef]Kritik sistem dosyaları kontrol ediliyor...[/bold #d946ef]", spinner="dots"):
-        responses = asyncio.run(
-            asyncio.gather(*(http_client.get(domain.rstrip("/") + p, module="web_recon", timeout=6.0) for p in paths))
+
+    async def _fetch_paths():
+        return await asyncio.gather(
+            *(http_client.get(domain.rstrip("/") + p, module="web_recon", timeout=6.0) for p in paths)
         )
+
+    with console.status("[bold #d946ef]Kritik sistem dosyaları kontrol ediliyor...[/bold #d946ef]", spinner="dots"):
+        responses = asyncio.run(_fetch_paths())
     for p, resp in zip(paths, responses):
         if resp.status_code == 200:
             console.print(f"[bold green][+] BULUNDU:[/] [cyan]{domain.rstrip('/') + p}[/cyan]")
