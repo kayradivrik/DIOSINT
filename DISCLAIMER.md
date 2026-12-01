@@ -31,6 +31,12 @@ Proje geliştiricisi (**Kayra Divrik**) ve katkıda bulunanlar; yazılımın ü�
 ### 6. Münhasır Kullanıcı Sorumluluğu ve Tazmin (Indemnification)
 Yazılımı çalıştıran kullanıcı, tüm eylemlerinden **münhasıran ve tek başına sorumludur**. Kullanıcı; bu yazılımı hukuka aykırı veya izinsiz kullanması nedeniyle geliştiriciye yöneltilebilecek her türlü dava, şikayet, tazminat talebi, idari para cezası, avukatlık ücreti ve yargılama giderinden geliştiriciyi (**Kayra Divrik**) tamamen ari tutmayı ve doğabilecek zararları karşılamayı kabul eder.
 
+### 7. Üçüncü Taraf Servis ve API Şartları
+DIOSINT tarafından sorgulanan harici hizmetlerin ve API'lerin (ör. NVD, RIPEstat, Google DoH, Shodan, VirusTotal, MalwareBazaar, Tor ağı vb.) kendi kullanım koşullarına, gizlilik politikalarına ve hız sınırlarına (rate-limit) uymak tamamen kullanıcının sorumluluğundadır.
+
+### 8. Ayrılabilirlik (Severability) ve Hukuki Danışmanlık Reddi
+Bu metin hukuki danışmanlık niteliği taşımaz. İşbu sözleşmenin herhangi bir hükmünün yetkili bir mahkeme veya merci tarafından geçersiz veya uygulanamaz bulunması halinde, sözleşmenin geri kalan tüm hükümleri tam olarak yürürlükte kalmaya devam eder.
+
 ---
 
 ## [EN] Binding Legal Disclaimer, Terms of Use & Limitation of Liability
@@ -58,3 +64,9 @@ This software is provided **"AS IS"** under the **MIT License**, without warrant
 
 ### 6. Sole User Responsibility & Indemnification
 The end user bears **100% sole legal, civil, administrative, and criminal responsibility** for their actions. By using DIOSINT, you agree to **indemnify, defend, and hold harmless** the author (**Kayra Divrik**) from any claims, liabilities, damages, fines, legal fees, or proceedings resulting from your unauthorized or unlawful use of this software.
+
+### 7. Third-Party Services & API Terms
+Users are solely responsible for complying with the terms of service, acceptable use policies, and rate limits of any third-party APIs or networks queried through DIOSINT (including but not limited to NVD, RIPEstat, Google DoH, Shodan, VirusTotal, MalwareBazaar, and the Tor network).
+
+### 8. Severability & No Legal Advice
+Nothing in this document constitutes legal advice. If any provision of this disclaimer is held to be invalid or unenforceable by a court of competent jurisdiction, the remaining provisions shall remain in full force and effect.
